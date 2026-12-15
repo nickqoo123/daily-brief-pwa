@@ -563,7 +563,7 @@
             title: `今天先換成休息日，${label} 順延到明天`,
             sub: '全程不使用護腰與拉力帶，雙腿還很痠時硬推重負荷容易代償，先睡飽一晚品質會好很多。',
             chips: ['與 Day 4 交換', '伸展 15 分鐘', '蛋白質 140 g'],
-            exercises: WORKOUTS[state.lower],
+            exercises: getDynamicWorkouts(state.lower),
             details: ['若今天仍想進健身房，建議不升重並改做 3 組輕鬆保底。']
           };
         }
@@ -575,10 +575,10 @@
           sub: feel === 1
             ? '雙腿還有一點緊，熱身多加 2 組；第一組如果覺得偏重，先抓目標次數下限完成就好。'
             : '恢復到位，照課表穩穩推進本輪進階重量，無護腰／無拉力帶記得鎖緊核心。',
-          chips: ['4 個動作 × 4 組', '無護腰・無拉力帶', '組休 2–3 分鐘'],
-          exercises: WORKOUTS[state.lower],
+          chips: ['4 個動作 × 4 組', '無護腰・無拉力帶', '做滿自動升重'],
+          exercises: getDynamicWorkouts(state.lower),
           details: [
-            isL2 ? '本輪「史密斯 RDL 130 kg (+5 kg)」與「雙腿伸展 77.5 kg (+2.5 kg)」屬升重第一回合，從下限次數紮實做起即可。' : '槓鈴深蹲 120 kg 專注穩定節奏與完整行程。'
+            isL2 ? '系統會自動讀取 Garmin 實做組數：4 組皆達目標重量與次數上限即自動升重並同步回手錶。' : '槓鈴深蹲專注穩定節奏與完整行程；4 組皆做滿目標次數上限將自動升重並更新 Garmin 課表。'
           ]
         };
       }
@@ -607,10 +607,10 @@
         return {
           tag: c.tag, pill: '照常開練', color: 'var(--success)',
           title: `執行 ${titleName}（4 組雙進階）`,
-          sub: '上肢訓練幾乎不影響下肢恢復，可以照表穩定推進次數與重量。',
-          chips: ['約 70 分鐘', '4 動作 × 4 組', '蛋白質 140 g'],
-          exercises: WORKOUTS[c.key],
-          details: [c.key === 'upper1' ? '昨日 12/14 剛完成上半身 1，坐姿划船前兩組已觸頂 15 次、側平舉四組全數達標。' : '負重引體向上 +5 kg 無拉力帶，組間可多休 30 秒。']
+          sub: '上肢訓練幾乎不影響下肢恢復，4 組全數做滿目標次數上限後系統會自動升重並同步 Garmin 課表。',
+          chips: ['約 70 分鐘', '4 動作 × 4 組', '做滿自動升重'],
+          exercises: getDynamicWorkouts(c.key),
+          details: [c.key === 'upper1' ? '系統自動追蹤 Garmin 實做紀錄：當單一動作 4 組都達目標重量且做滿次數上限，將自動加碼重量並同步回 Garmin 課表。' : '負重引體向上無拉力帶，組間可多休 30 秒；4 組皆做滿目標次數上限將自動升重。']
         };
       }
 
@@ -621,6 +621,40 @@
         chips: ['目標睡滿 7 小時', '輕鬆伸展 15 分', '蛋白質 140 g'],
         details: ['休息日一樣吃足蛋白質 140 g，幫助肌肉修復超補償。']
       };
+    }
+
+    function fmtKgClean(v) {
+      const n = Math.round(Number(v) * 100) / 100;
+      return Number.isInteger(n) ? String(n) : String(n);
+    }
+
+    function getDynamicWorkouts(key) {
+      const synced = DATA && DATA.strength && DATA.strength.workouts && DATA.strength.workouts[key];
+      if (!synced || !Array.isArray(synced.exercises) || !synced.exercises.length) {
+        return WORKOUTS[key] || [];
+      }
+      return synced.exercises.map(ex => {
+        const load = `${ex.prefix || ''}${fmtKgClean(ex.weight)} kg`;
+        const reps = `${ex.repMin}–${ex.repMax} 次 × ${ex.sets} 組`;
+        let badge = '';
+        let sub = `${ex.note || '雙進階模式'} · 全滿 ${ex.sets} 組自動 +${fmtKgClean(ex.stepKg)} kg`;
+        if (ex.autoUpgraded) {
+          badge = `↑ 自動升重 +${fmtKgClean(ex.autoUpgraded.stepKg)} kg`;
+          sub = `${(ex.autoUpgraded.date || '').slice(5)} 全滿達標（${fmtKgClean(ex.autoUpgraded.from)}→${fmtKgClean(ex.autoUpgraded.to)} kg）· 已同步 Garmin`;
+        } else if (ex.lastSession) {
+          const ls = ex.lastSession;
+          const dTag = (ls.date || '').slice(5);
+          sub = `${dTag} 實做：${ls.summary} · ${ls.setsAtCeiling}/${ls.requiredSets} 組觸頂（滿 ${ex.sets} 組自動 +${fmtKgClean(ex.stepKg)} kg）`;
+        }
+        return {
+          name: ex.name,
+          load,
+          reps,
+          sub,
+          badge,
+          ceiling: ex.lastSession ? { hit: ex.lastSession.setsAtCeiling, total: ex.lastSession.requiredSets } : null,
+        };
+      });
     }
 
     function ringSVG(pct, color, label, mainVal, subText) {
@@ -664,18 +698,29 @@
       const exBox = $('#hero-exercises');
       if (plan.exercises) {
         exBox.classList.remove('hidden');
-        exBox.innerHTML = plan.exercises.map(ex => `
+        exBox.innerHTML = plan.exercises.map(ex => {
+          const dots = ex.ceiling
+            ? `<span class="inline-flex items-center gap-1 ml-1.5 align-middle">${Array.from({ length: ex.ceiling.total }, (_, i) =>
+                `<span class="w-1.5 h-1.5 rounded-full" style="background:${i < ex.ceiling.hit ? 'var(--success)' : 'var(--border)'}"></span>`
+              ).join('')}</span>`
+            : '';
+          const badgeHtml = ex.badge
+            ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium ml-1.5" style="background:color-mix(in srgb, var(--success) 16%, transparent);color:var(--success)">${ex.badge}</span>`
+            : '';
+          return `
           <div class="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)]">
             <div class="min-w-0">
-              <div class="text-xs sm:text-sm font-medium truncate">${ex.name}</div>
-              <div class="text-xs text-[var(--muted-foreground)]">${ex.sub}</div>
+              <div class="text-xs sm:text-sm font-medium flex flex-wrap items-center gap-y-0.5">
+                <span class="truncate">${ex.name}</span>${badgeHtml}${dots}
+              </div>
+              <div class="text-xs text-[var(--muted-foreground)] mt-0.5">${ex.sub}</div>
             </div>
             <div class="text-right shrink-0">
               <div class="text-xs sm:text-sm font-semibold font-mono tabular-nums">${ex.load}</div>
               <div class="text-xs text-[var(--muted-foreground)] font-mono">${ex.reps}</div>
             </div>
-          </div>
-        `).join('');
+          </div>`;
+        }).join('');
       } else {
         exBox.classList.add('hidden');
       }

@@ -26,6 +26,8 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 from garminconnect import Garmin
 
+from strength_progression import sync_strength_progression
+
 TZ = ZoneInfo("Asia/Taipei")
 REPO_ROOT = Path(__file__).resolve().parent.parent
 ENC_FILE = REPO_ROOT / "docs" / "data.enc.json"
@@ -318,6 +320,13 @@ def sync_garmin(
                 key=lambda x: x[0],
                 reverse=True,
             )
+
+        try:
+            strength_events = sync_strength_progression(api, payload, latest_acts)
+            if strength_events:
+                print(f"[info] Strength auto-progression triggered {len(strength_events)} weight upgrade(s)")
+        except Exception as exc:
+            print(f"[warn] Strength progression sync failed (kept cached workouts): {type(exc).__name__}: {exc}")
 
         latest_row = payload["daily"][-1]
         t_tr = sorted(tr_by_d.get(e_str, []), key=lambda z: z.get("timestampLocal") or "")
