@@ -1,0 +1,5 @@
+garminconnect>=0.3.0
+requests>=2.31.0
+yfinance>=0.2.50
+cryptography>=42.0.0
+tzdata>=2024.1

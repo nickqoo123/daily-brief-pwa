@@ -1,0 +1,25 @@
+{
+  "name": "每日訓練與投資簡報",
+  "short_name": "每日簡報",
+  "description": "Garmin 6天循環智慧課表 × 台股與網格投資每日簡報（端對端加密）",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b0f17",
+  "theme_color": "#0b0f17",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

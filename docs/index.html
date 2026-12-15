@@ -1,0 +1,1293 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>每日訓練與投資簡報</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="每日簡報" />
+  <meta name="theme-color" content="#0b0f17" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#f8fafc" media="(prefers-color-scheme: light)" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --background: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --foreground: #0f172a;
+      --muted-foreground: #64748b;
+      --primary: #0f172a;
+      --primary-foreground: #ffffff;
+      --success: #16a34a;
+      --warning: #d97706;
+      --error: #dc2626;
+      --chart-1: #0284c7;
+      --chart-2: #10b981;
+      --chart-3: #8b5cf6;
+      --chart-4: #f59e0b;
+      --chart-5: #ec4899;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: #0b0f17;
+        --card: #131a26;
+        --border: #233044;
+        --foreground: #f1f5f9;
+        --muted-foreground: #94a3b8;
+        --primary: #38bdf8;
+        --primary-foreground: #082f49;
+        --success: #34d399;
+        --warning: #fbbf24;
+        --error: #f87171;
+        --chart-1: #38bdf8;
+        --chart-2: #34d399;
+        --chart-3: #a78bfa;
+        --chart-4: #fbbf24;
+        --chart-5: #f472b6;
+      }
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Noto Sans TC", sans-serif;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    .seg-btn[aria-selected="true"] {
+      background-color: var(--primary);
+      color: var(--primary-foreground);
+    }
+    .feel-btn[aria-pressed="true"] {
+      background-color: var(--primary);
+      color: var(--primary-foreground);
+      border-color: var(--primary);
+    }
+    .day-chip[aria-pressed="true"] {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 1px var(--primary);
+    }
+    svg text { font-size: 12px; fill: var(--muted-foreground); }
+    .ring-track { stroke: var(--border); opacity: 0.55; }
+    .ring-fill { transition: stroke-dashoffset 0.5s ease; }
+    .tip { pointer-events: none; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0 min-h-screen">
+
+  <!-- Lock Screen (AES-256-GCM Unlock) -->
+  <div id="lock-screen" class="min-h-screen flex items-center justify-center px-5">
+    <div class="w-full max-w-sm bg-[var(--card)] border border-[var(--border)] rounded-2xl p-6 space-y-5 shadow-sm">
+      <div class="space-y-1.5 text-center">
+        <img src="./icon-192.png" alt="App Icon" class="w-14 h-14 rounded-2xl mx-auto shadow" />
+        <h1 class="text-lg font-semibold pt-2">每日訓練與投資簡報</h1>
+        <p id="lock-meta" class="text-xs text-[var(--muted-foreground)]">AES-256 端對端加密保護</p>
+      </div>
+      <form id="unlock-form" class="space-y-3">
+        <input id="passcode-input" type="password" autocomplete="current-password" placeholder="輸入解鎖密碼" required
+          class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]" />
+        <button type="submit" class="w-full py-2.5 rounded-xl text-sm font-medium cursor-pointer transition"
+          style="background:var(--primary);color:var(--primary-foreground)">解鎖進入</button>
+        <p id="unlock-error" class="hidden text-xs text-center" style="color:var(--error)"></p>
+      </form>
+      <p class="text-xs text-center text-[var(--muted-foreground)]">解鎖後會記住在這支手機，下次點開桌面圖示直接進入</p>
+    </div>
+  </div>
+
+  <!-- Unlocked App Shell -->
+  <div id="app-shell" class="hidden">
+
+  <div class="max-w-3xl mx-auto px-4 sm:px-6 py-5 sm:py-7 space-y-6 min-w-0">
+
+    <!-- Minimal Top Bar -->
+    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div>
+        <div id="greeting-date" class="text-xs text-[var(--muted-foreground)]">2026 年 12 月 15 日 · 週二</div>
+        <div class="flex flex-wrap items-center gap-2 mt-0.5">
+          <h1 class="text-xl sm:text-2xl font-semibold tracking-tight">每日訓練與投資簡報</h1>
+          <button id="btn-refresh" title="重新抓取最新同步資料" class="px-2 py-0.5 rounded-full text-xs border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">↻ 更新</button>
+          <button id="btn-lock" title="鎖定並清除本機記憶密碼" class="px-2 py-0.5 rounded-full text-xs border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">鎖定</button>
+        </div>
+      </div>
+      <nav class="inline-flex p-1 rounded-full bg-[var(--card)] border border-[var(--border)] self-start sm:self-auto overflow-x-auto whitespace-nowrap" role="tablist">
+        <button class="seg-btn px-3.5 py-1.5 rounded-full text-xs font-medium transition cursor-pointer" role="tab" aria-selected="true" data-tab="today">今天</button>
+        <button class="seg-btn px-3.5 py-1.5 rounded-full text-xs font-medium transition cursor-pointer" role="tab" aria-selected="false" data-tab="invest">投資</button>
+        <button class="seg-btn px-3.5 py-1.5 rounded-full text-xs font-medium transition cursor-pointer" role="tab" aria-selected="false" data-tab="trends">趨勢</button>
+        <button class="seg-btn px-3.5 py-1.5 rounded-full text-xs font-medium transition cursor-pointer" role="tab" aria-selected="false" data-tab="history">紀錄</button>
+      </nav>
+    </header>
+
+    <!-- ==================== TAB 1: TODAY ==================== -->
+    <main id="view-today" class="space-y-5">
+
+      <!-- Hero Workout Recommendation Card -->
+      <section class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 sm:p-6 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span id="hero-day-tag" class="text-xs font-medium text-[var(--muted-foreground)]">Day 2 · 輕鬆有氧跑</span>
+          <span id="hero-status-pill" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border"></span>
+        </div>
+
+        <div class="space-y-2">
+          <h2 id="hero-title" class="text-xl sm:text-2xl font-semibold leading-snug tracking-tight"></h2>
+          <p id="hero-subtitle" class="text-sm text-[var(--muted-foreground)] leading-relaxed"></p>
+        </div>
+
+        <div id="hero-chips" class="flex flex-wrap gap-2"></div>
+        <div id="hero-exercises" class="hidden space-y-2 pt-1"></div>
+
+        <!-- Simple One-Tap Feeling Adjuster -->
+        <div class="pt-4 border-t border-[var(--border)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <span class="text-xs text-[var(--muted-foreground)]">目前雙腿感覺如何？點選即時調整</span>
+          <div class="inline-flex gap-1.5">
+            <button class="feel-btn px-3 py-1.5 rounded-full text-xs border border-[var(--border)] bg-[var(--background)] transition cursor-pointer" data-feel="0" aria-pressed="false">很輕鬆</button>
+            <button class="feel-btn px-3 py-1.5 rounded-full text-xs border border-[var(--border)] bg-[var(--background)] transition cursor-pointer" data-feel="1" aria-pressed="true">有點緊</button>
+            <button class="feel-btn px-3 py-1.5 rounded-full text-xs border border-[var(--border)] bg-[var(--background)] transition cursor-pointer" data-feel="2" aria-pressed="false">很痠痛</button>
+          </div>
+        </div>
+
+        <details class="group">
+          <summary class="text-xs text-[var(--muted-foreground)] cursor-pointer select-none hover:text-[var(--foreground)] transition">
+            查看 Garmin 判斷原因與昨日進度
+          </summary>
+          <div id="hero-details" class="mt-3 pt-3 border-t border-[var(--border)]/70 space-y-2 text-xs text-[var(--muted-foreground)] leading-relaxed"></div>
+        </details>
+      </section>
+
+      <!-- 3 Calm Readiness Rings -->
+      <section id="rings-grid" class="grid grid-cols-3 gap-3"></section>
+
+      <!-- 6-Day Cycle Strip -->
+      <section class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-semibold">6 天訓練循環</h3>
+          <span class="text-xs text-[var(--muted-foreground)]">點選可預覽課表</span>
+        </div>
+        <div id="cycle-strip" class="grid grid-cols-3 sm:grid-cols-6 gap-2"></div>
+        <div id="lower-switch-row" class="hidden pt-1 flex items-center justify-between text-xs">
+          <span class="text-[var(--muted-foreground)]">Day 3 下半身輪替</span>
+          <div class="inline-flex gap-1.5">
+            <button class="feel-btn px-2.5 py-1 rounded-full text-xs border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-lower="lower2" aria-pressed="true">下半身 2（本輪）</button>
+            <button class="feel-btn px-2.5 py-1 rounded-full text-xs border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-lower="lower1" aria-pressed="false">下半身 1</button>
+          </div>
+        </div>
+      </section>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-[var(--muted-foreground)]">
+        <span>蛋白質目標 <strong class="text-[var(--foreground)] font-medium">140 g</strong> · 體重基準 <strong class="text-[var(--foreground)] font-medium">79.1 kg</strong></span>
+        <span id="sync-stamp"></span>
+      </div>
+    </main>
+
+    <!-- ==================== TAB 2: INVEST ==================== -->
+    <main id="view-invest" class="hidden space-y-5">
+
+      <!-- Card 1: Taiwan Market Hero + Outlook -->
+      <section id="twse-hero-card" class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 sm:p-6 space-y-4"></section>
+
+      <!-- Card 2: Foreign & Dealer Institutional Flows -->
+      <section id="inst-card" class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 space-y-3.5"></section>
+
+      <!-- Card 3: Today's TWSE Market News Analysis -->
+      <section id="twse-news-card" class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 space-y-4"></section>
+
+      <!-- Card 4: Auto Grid Trading Tracker (SpaceX & NVDA) -->
+      <section class="space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 px-1">
+          <h3 class="text-sm font-semibold">$10 階梯網格（SpaceX・輝達）</h3>
+          <span class="text-xs text-[var(--muted-foreground)]">凱基複委託 GTC 預掛・免手算自動追蹤</span>
+        </div>
+        <div id="grid-cards" class="grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
+      </section>
+
+      <!-- Card 5: Today's SpaceX News -->
+      <section class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 space-y-3.5">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-semibold">今日 SpaceX 焦點新聞</h3>
+          <span id="news-date-tag" class="text-xs text-[var(--muted-foreground)]"></span>
+        </div>
+        <div id="spacex-news-list" class="divide-y divide-[var(--border)]/60"></div>
+      </section>
+
+      <div class="px-1 text-xs text-[var(--muted-foreground)]">
+        ※ 盤勢研判、籌碼統計與網格試算僅供個人資訊追蹤參考，不構成任何投資建議。
+      </div>
+    </main>
+
+    <!-- ==================== TAB 3: TRENDS ==================== -->
+    <main id="view-trends" class="hidden space-y-5">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-semibold text-[var(--muted-foreground)]">身體恢復與活動趨勢</h2>
+        <div class="inline-flex p-0.5 rounded-full bg-[var(--card)] border border-[var(--border)]">
+          <button class="seg-btn px-3 py-1 rounded-full text-xs font-medium cursor-pointer" data-range="14" aria-selected="false">14 天</button>
+          <button class="seg-btn px-3 py-1 rounded-full text-xs font-medium cursor-pointer" data-range="30" aria-selected="true">30 天</button>
+          <button class="seg-btn px-3 py-1 rounded-full text-xs font-medium cursor-pointer" data-range="90" aria-selected="false">90 天</button>
+        </div>
+      </div>
+
+      <section class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 space-y-4">
+        <div class="flex flex-wrap items-baseline justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-semibold">睡眠與恢復品質</h3>
+            <p id="trend-sleep-summary" class="text-xs text-[var(--muted-foreground)] mt-0.5"></p>
+          </div>
+          <div class="flex items-center gap-3 text-xs text-[var(--muted-foreground)]">
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full" style="background:var(--chart-1)"></span>睡眠分數</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full" style="background:var(--chart-2)"></span>HRV</span>
+          </div>
+        </div>
+        <div id="chart-recovery" class="w-full overflow-x-auto"></div>
+      </section>
+
+      <section class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 space-y-4">
+        <div class="flex flex-wrap items-baseline justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-semibold">每日活動步數</h3>
+            <p id="trend-steps-summary" class="text-xs text-[var(--muted-foreground)] mt-0.5"></p>
+          </div>
+          <span class="text-xs text-[var(--muted-foreground)]">虛線為 10,000 步</span>
+        </div>
+        <div id="chart-steps" class="w-full overflow-x-auto"></div>
+      </section>
+
+      <section class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 space-y-4">
+        <div class="flex flex-wrap items-baseline justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-semibold">每月累計運動距離</h3>
+            <p id="trend-month-summary" class="text-xs text-[var(--muted-foreground)] mt-0.5"></p>
+          </div>
+          <span class="text-xs text-[var(--muted-foreground)]">單位：km</span>
+        </div>
+        <div id="chart-months" class="w-full overflow-x-auto"></div>
+      </section>
+    </main>
+
+    <!-- ==================== TAB 4: HISTORY ==================== -->
+    <main id="view-history" class="hidden space-y-5">
+      <section id="milestones-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></section>
+
+      <section class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-sm font-semibold">近期運動紀錄</h3>
+          <div class="inline-flex gap-1.5 overflow-x-auto whitespace-nowrap">
+            <button class="feel-btn px-3 py-1 rounded-full text-xs border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-filter="all" aria-pressed="true">全部</button>
+            <button class="feel-btn px-3 py-1 rounded-full text-xs border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-filter="running" aria-pressed="false">跑步</button>
+            <button class="feel-btn px-3 py-1 rounded-full text-xs border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-filter="strength_training" aria-pressed="false">重訓</button>
+            <button class="feel-btn px-3 py-1 rounded-full text-xs border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-filter="hiking" aria-pressed="false">健行</button>
+          </div>
+        </div>
+        <div id="workout-feed" class="divide-y divide-[var(--border)]/60"></div>
+      </section>
+    </main>
+
+  </div>
+
+  <!-- Soft Tooltip -->
+  <div id="tip" class="tip fixed z-50 hidden px-3 py-2 rounded-xl text-xs bg-[var(--card)] border border-[var(--border)] shadow-lg"></div>
+
+  
+  </div>
+  <script>
+    let DATA = null;
+
+    const CYCLE = [
+      { day: 1, key: 'upper1', name: '上半身 1', tag: 'Day 1 · 上半身 1', done: true },
+      { day: 2, key: 'easy_run', name: '輕鬆跑', tag: 'Day 2 · 輕鬆有氧跑', today: true },
+      { day: 3, key: 'lower', name: '下半身', tag: 'Day 3 · 下半身輪替' },
+      { day: 4, key: 'rest', name: '休息日', tag: 'Day 4 · 完全休息' },
+      { day: 5, key: 'upper2', name: '上半身 2', tag: 'Day 5 · 上半身 2' },
+      { day: 6, key: 'quality_run', name: '認真跑', tag: 'Day 6 · 高品質跑步' },
+    ];
+
+    const WORKOUTS = {
+      upper1: [
+        { name: '上斜啞鈴臥推（單手）', load: '40 kg', reps: '8–12 次 × 4 組', sub: '昨日實做：40×8, 6, 6 / 35×7' },
+        { name: '坐姿划船（中窄握）', load: '65 kg', reps: '10–15 次 × 4 組', sub: '昨日實做：15, 15, 11, 11' },
+        { name: '線纜側平舉', load: '27.5 kg', reps: '15–20 次 × 4 組', sub: '昨日實做：17, 17, 15, 15' },
+        { name: '三頭下壓', load: '20 kg', reps: '12–15 次 × 4 組', sub: '昨日實做：15, 12, 10, 8' },
+      ],
+      upper2: [
+        { name: '器械胸推', load: '80 kg', reps: '10–15 次 × 4 組', sub: '雙進階模式' },
+        { name: '負重引體向上', load: '+5 kg', reps: '8–12 次 × 4 組', sub: '不使用拉力帶' },
+        { name: '面拉 Face Pull', load: '60 kg', reps: '15–20 次 × 4 組', sub: '肩後束與外旋穩定' },
+        { name: '二頭彎舉（短槓）', load: '17.5 kg', reps: '12–15 次 × 4 組', sub: '雙進階模式' },
+      ],
+      lower1: [
+        { name: '槓鈴深蹲', load: '120 kg', reps: '8–10 次 × 4 組', sub: '無護腰・專注核心腹壓' },
+        { name: '雙腿伸展', load: '75 kg', reps: '12–15 次 × 4 組', sub: '雙進階模式' },
+        { name: '俯臥腿彎舉', load: '32.5 kg', reps: '12–15 次 × 4 組', sub: '雙進階模式' },
+        { name: '懸垂舉腿（慢速）', load: '2.5 kg', reps: '15–20 次 × 4 組', sub: '無拉力帶・慢速離心' },
+      ],
+      lower2: [
+        { name: '史密斯羅馬尼亞硬舉', load: '130 kg', reps: '10–12 次 × 4 組', sub: '本輪 +5 kg 進階' },
+        { name: '雙腿伸展', load: '77.5 kg', reps: '12–15 次 × 4 組', sub: '本輪 +2.5 kg 進階' },
+        { name: '俯臥腿彎舉', load: '32.5 kg', reps: '12–15 次 × 4 組', sub: '維持重量累積次數' },
+        { name: '跪姿線纜捲腹', load: '65 kg', reps: '12–15 次 × 4 組', sub: '核心控制' },
+      ]
+    };
+
+    const TYPE_META = {
+      running: { label: '跑步', color: 'var(--chart-1)' },
+      walking: { label: '步行', color: 'var(--chart-2)' },
+      hiking: { label: '健行', color: 'var(--chart-3)' },
+      strength_training: { label: '重訓', color: 'var(--chart-5)' },
+      road_biking: { label: '單車', color: 'var(--chart-4)' },
+      bouldering: { label: '抱石', color: 'var(--muted-foreground)' },
+    };
+
+    // Fee-Optimized $10 Stepped Asymmetric Grid Spec (KGI Sub-brokerage GTC)
+    const STEPPED_GRIDS = {
+      SPCX: {
+        name: 'SpaceX',
+        ticker: 'SPCX',
+        budgetTwd: '50 萬',
+        budgetUsd: 15380,
+        coreShares: 20,
+        maxShares: 113,
+        maxAvgCost: 135.93,
+        stopBuy: 105,
+        reduceThreshold: 110,
+        rangeMin: 110,
+        rangeMax: 200,
+        pairedStep: 20,
+        rungs: [
+          { id: 's200', price: 200, side: 'sell', shares: 12, note: '保留 20 股底倉・毛利 +$600' },
+          { id: 's190', price: 190, side: 'sell', shares: 10, note: '賣出遞增・毛利 +$400' },
+          { id: 's180', price: 180, side: 'sell', shares: 8, note: '擴大獲利・毛利 +$240' },
+          { id: 's170', price: 170, side: 'sell', shares: 6, note: '起賣點 (+13.3%)・省小單手續費' },
+          { id: 'b150', price: 150, side: 'base', shares: 56, note: '建倉中軸（底 20＋波 36）' },
+          { id: 'b140', price: 140, side: 'buy', shares: 10, note: '低檔第 1 檔（配對 +$20 賣於 $160）' },
+          { id: 'b130', price: 130, side: 'buy', shares: 12, note: '低檔第 2 檔（配對 +$20 賣於 $150）' },
+          { id: 'b120', price: 120, side: 'buy', shares: 15, note: '低檔第 3 檔（配對 +$20 賣於 $140）' },
+          { id: 'b110', price: 110, side: 'buy', shares: 20, note: '最後重倉（滿倉 113 股・配對 $130）' },
+        ],
+      },
+      NVDA: {
+        name: '輝達 NVIDIA',
+        ticker: 'NVDA',
+        budgetTwd: '25 萬',
+        budgetUsd: 7557,
+        coreShares: 15,
+        maxShares: 60,
+        maxAvgCost: 124.82,
+        stopBuy: 85,
+        reduceThreshold: 90,
+        rangeMin: 90,
+        rangeMax: 180,
+        pairedStep: 20,
+        rungs: [
+          { id: 's180', price: 180, side: 'sell', shares: 7, note: '保留 15 股底倉・毛利 +$259' },
+          { id: 's170', price: 170, side: 'sell', shares: 6, note: '賣出遞增・毛利 +$162' },
+          { id: 's160', price: 160, side: 'sell', shares: 5, note: '起賣點 (+11.9%)・省 $150 手續費' },
+          { id: 'b143', price: 143, side: 'base', shares: 33, note: '現有持倉（底 15＋波 18；$130–150 不動）' },
+          { id: 'b120', price: 120, side: 'buy', shares: 5, note: '低檔第 1 檔（配對 +$20 賣於 $140）' },
+          { id: 'b110', price: 110, side: 'buy', shares: 6, note: '低檔第 2 檔（配對 +$20 賣於 $130）' },
+          { id: 'b100', price: 100, side: 'buy', shares: 7, note: '百元關卡（配對 +$20 賣於 $120）' },
+          { id: 'b90', price: 90, side: 'buy', shares: 9, note: '最後重倉（滿 60 股・配對 $110）' },
+        ],
+      },
+    };
+
+    const DEFAULT_FILLS = {
+      SPCX: { b150: true },
+      NVDA: { b143: true },
+    };
+
+    function loadFills() {
+      try {
+        const saved = JSON.parse(localStorage.getItem('stepped_grid_fills_v1') || 'null');
+        if (saved && saved.SPCX && saved.NVDA) return saved;
+      } catch (_) {}
+      return JSON.parse(JSON.stringify(DEFAULT_FILLS));
+    }
+    function saveFills(f) {
+      try { localStorage.setItem('stepped_grid_fills_v1', JSON.stringify(f)); } catch (_) {}
+    }
+
+    const state = {
+      tab: 'today',
+      day: 2,
+      feel: 1,
+      lower: 'lower2',
+      range: 30,
+      filter: 'all',
+      fills: loadFills(),
+    };
+
+    const $ = s => document.querySelector(s);
+    const $$ = s => Array.from(document.querySelectorAll(s));
+    const fmtH = m => m == null ? '—' : `${Math.floor(m/60)} 小時 ${Math.round(m%60)} 分`;
+    const fmtPace = sec => sec ? `${Math.floor(sec/60)}:${String(Math.round(sec%60)).padStart(2,'0')}` : '—';
+    const fmtYi = v => v == null ? '—' : `${v >= 0 ? '+' : ''}${v.toFixed(1)} 億`;
+
+    function showTip(e, html) {
+      const tip = $('#tip');
+      tip.innerHTML = html;
+      tip.classList.remove('hidden');
+      const r = tip.getBoundingClientRect();
+      let x = e.clientX + 12, y = e.clientY - 14;
+      if (x + r.width > window.innerWidth - 8) x = e.clientX - r.width - 12;
+      if (y + r.height > window.innerHeight - 8) y = window.innerHeight - r.height - 8;
+      tip.style.left = Math.max(8, x) + 'px';
+      tip.style.top = Math.max(8, y) + 'px';
+    }
+    const hideTip = () => $('#tip').classList.add('hidden');
+
+    // ==================== TAB 1: TODAY ====================
+    function getPlan() {
+      const t = DATA.today;
+      const c = CYCLE.find(x => x.day === state.day);
+      const feel = state.feel;
+      const acwrHigh = t.acwr >= 1.4;
+
+      if (c.key === 'easy_run') {
+        if (feel === 2) {
+          return {
+            tag: c.tag, pill: '改為溫和恢復', color: 'var(--error)',
+            title: '先不跑步，改做 30 分鐘輕鬆快走與伸展',
+            sub: '雙腿還明顯痠痛加上週末爬山負荷偏高，今天先促進循環、把體力留給明天練腿。',
+            chips: ['快走 30 分鐘', '心率 115–130', '伸展放鬆 15 分'],
+            details: [
+              `昨晚睡眠很不錯（${t.sleepScore} 分、${fmtH(t.sleepMin)}），但 12/12 爬升 1,372 m 健行讓本週負荷仍偏高。`,
+              '今天先用低衝擊快走排酸，睡飽後明天再看狀態進「下半身 2」。'
+            ]
+          };
+        }
+        if (feel === 1 || acwrHigh) {
+          return {
+            tag: c.tag, pill: '微調減量', color: 'var(--warning)',
+            title: '傍晚 6 點後，輕鬆跑 30–40 分鐘（5–6 km）',
+            sub: '昨晚睡得不錯、HRV 也在平衡區間，但週末健行疲勞還在消化，今天縮短一點距離、慢跑排酸剛剛好。',
+            chips: ['傍晚 18:00 後最佳', '心率 135–148', '配速 6:15–6:45'],
+            details: [
+              '昨晚剛完成 Day 1 上半身 1（4 組實做穩定），不影響下肢。',
+              'Garmin 顯示剩餘恢復時間約在今天傍晚 18:20 歸零，下班後開跑體感最輕快。',
+              '跑完收操 10 分鐘，幫明天「下半身 2（史密斯 RDL 130 kg）」保留腿力。'
+            ]
+          };
+        }
+        return {
+          tag: c.tag, pill: '狀態很好', color: 'var(--success)',
+          title: '輕鬆有氧跑 45–55 分鐘（7–9 km）',
+          sub: '睡眠與恢復都在線，雙腿也很輕快，照課表輕鬆巡航累積有氧底盤。',
+          chips: ['45–55 分鐘', '心率 138–150', '配速 6:05–6:35'],
+          details: [`昨晚睡眠 ${t.sleepScore} 分、HRV ${t.hrv} ms 平衡、電量充到 ${t.bbHigh}%。`]
+        };
+      }
+
+      if (c.key === 'lower') {
+        const isL2 = state.lower === 'lower2';
+        const label = isL2 ? '下半身 2（硬舉日）' : '下半身 1（深蹲日）';
+        if (feel === 2) {
+          return {
+            tag: `Day 3 · ${label}`, pill: '建議順延一天', color: 'var(--error)',
+            title: `今天先換成休息日，${label} 順延到明天`,
+            sub: '全程不使用護腰與拉力帶，雙腿還很痠時硬推重負荷容易代償，先睡飽一晚品質會好很多。',
+            chips: ['與 Day 4 交換', '伸展 15 分鐘', '蛋白質 140 g'],
+            exercises: WORKOUTS[state.lower],
+            details: ['若今天仍想進健身房，建議不升重並改做 3 組輕鬆保底。']
+          };
+        }
+        return {
+          tag: `Day 3 · ${label}`,
+          pill: feel === 1 ? '熱身加長・穩穩推' : '全力進階',
+          color: feel === 1 ? 'var(--warning)' : 'var(--success)',
+          title: `執行 ${label}（4 組雙進階）`,
+          sub: feel === 1
+            ? '雙腿還有一點緊，熱身多加 2 組；第一組如果覺得偏重，先抓目標次數下限完成就好。'
+            : '恢復到位，照課表穩穩推進本輪進階重量，無護腰／無拉力帶記得鎖緊核心。',
+          chips: ['4 個動作 × 4 組', '無護腰・無拉力帶', '組休 2–3 分鐘'],
+          exercises: WORKOUTS[state.lower],
+          details: [
+            isL2 ? '本輪「史密斯 RDL 130 kg (+5 kg)」與「雙腿伸展 77.5 kg (+2.5 kg)」屬升重第一回合，從下限次數紮實做起即可。' : '槓鈴深蹲 120 kg 專注穩定節奏與完整行程。'
+          ]
+        };
+      }
+
+      if (c.key === 'quality_run') {
+        if (feel >= 1 || acwrHigh) {
+          return {
+            tag: c.tag, pill: '順延 1 天', color: 'var(--warning)',
+            title: '依彈性原則：認真跑順延 1 天，今天先輕鬆恢復',
+            sub: '目前週負荷偏高或雙腿仍緊繃，把高品質課表留到腿完全輕盈時再跑，進步更快也更安全。',
+            chips: ['順延 1 天', '改輕鬆走或休息', '或先做上半身 1'],
+            details: ['符合你課表設定：「若下肢仍明顯痠痛或恢復偏低，將 Day 6 認真跑順延 1 天」。']
+          };
+        }
+        return {
+          tag: c.tag, pill: '全力開跑', color: 'var(--success)',
+          title: '認真跑：20–25 分鐘節奏跑（或 4×1 km 間歇）',
+          sub: '身體準備好了！配合你 5:46/km 的乳酸閾值，今天很適合拉高有氧品質。',
+          chips: ['節奏 5:40–5:55', '心率 165–176', '前後各慢跑 1.5k'],
+          details: ['也可以選擇 4–5 趟 1 公里間歇（5:15–5:25/km，組休慢跑 2.5 分）。']
+        };
+      }
+
+      if (c.key === 'upper1' || c.key === 'upper2') {
+        const titleName = c.key === 'upper1' ? '上半身 1' : '上半身 2';
+        return {
+          tag: c.tag, pill: '照常開練', color: 'var(--success)',
+          title: `執行 ${titleName}（4 組雙進階）`,
+          sub: '上肢訓練幾乎不影響下肢恢復，可以照表穩定推進次數與重量。',
+          chips: ['約 70 分鐘', '4 動作 × 4 組', '蛋白質 140 g'],
+          exercises: WORKOUTS[c.key],
+          details: [c.key === 'upper1' ? '昨日 12/14 剛完成上半身 1，坐姿划船前兩組已觸頂 15 次、側平舉四組全數達標。' : '負重引體向上 +5 kg 無拉力帶，組間可多休 30 秒。']
+        };
+      }
+
+      return {
+        tag: c.tag, pill: '充能休息', color: 'var(--chart-2)',
+        title: '完全休息日：好好伸展、提早睡覺',
+        sub: '你長期平均睡眠約 5 小時 50 分，利用休息日補眠一晚，對增肌跟跑步進步最有感。',
+        chips: ['目標睡滿 7 小時', '輕鬆伸展 15 分', '蛋白質 140 g'],
+        details: ['休息日一樣吃足蛋白質 140 g，幫助肌肉修復超補償。']
+      };
+    }
+
+    function ringSVG(pct, color, label, mainVal, subText) {
+      const r = 34, circ = 2 * Math.PI * r;
+      const clamped = Math.max(0, Math.min(100, pct || 0));
+      const offset = circ * (1 - clamped / 100);
+      return `
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3.5 sm:p-4 flex flex-col items-center text-center gap-2">
+          <div class="relative w-20 h-20 flex items-center justify-center">
+            <svg viewBox="0 0 84 84" class="w-full h-full -rotate-90">
+              <circle cx="42" cy="42" r="${r}" fill="none" stroke-width="7" class="ring-track" />
+              <circle cx="42" cy="42" r="${r}" fill="none" stroke-width="7" stroke="${color}" stroke-linecap="round"
+                stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${offset.toFixed(1)}" class="ring-fill" />
+            </svg>
+            <span class="absolute text-base font-semibold font-mono tabular-nums">${mainVal}</span>
+          </div>
+          <div>
+            <div class="text-xs font-medium">${label}</div>
+            <div class="text-xs text-[var(--muted-foreground)] mt-0.5">${subText}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderToday() {
+      const t = DATA.today;
+      const plan = getPlan();
+
+      $('#hero-day-tag').textContent = plan.tag;
+      const pill = $('#hero-status-pill');
+      pill.style.borderColor = plan.color;
+      pill.style.color = plan.color;
+      pill.innerHTML = `<span class="w-1.5 h-1.5 rounded-full" style="background:${plan.color}"></span>${plan.pill}`;
+
+      $('#hero-title').textContent = plan.title;
+      $('#hero-subtitle').textContent = plan.sub;
+      $('#hero-chips').innerHTML = plan.chips.map(ch => `
+        <span class="px-3 py-1 rounded-full text-xs font-medium bg-[var(--background)] border border-[var(--border)]">${ch}</span>
+      `).join('');
+
+      const exBox = $('#hero-exercises');
+      if (plan.exercises) {
+        exBox.classList.remove('hidden');
+        exBox.innerHTML = plan.exercises.map(ex => `
+          <div class="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)]">
+            <div class="min-w-0">
+              <div class="text-xs sm:text-sm font-medium truncate">${ex.name}</div>
+              <div class="text-xs text-[var(--muted-foreground)]">${ex.sub}</div>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="text-xs sm:text-sm font-semibold font-mono tabular-nums">${ex.load}</div>
+              <div class="text-xs text-[var(--muted-foreground)] font-mono">${ex.reps}</div>
+            </div>
+          </div>
+        `).join('');
+      } else {
+        exBox.classList.add('hidden');
+      }
+
+      $('#hero-details').innerHTML = plan.details.map(d => `<p>• ${d}</p>`).join('');
+
+      $('#rings-grid').innerHTML =
+        ringSVG(t.sleepScore, 'var(--chart-1)', '睡眠品質', t.sleepScore, `${Math.floor(t.sleepMin/60)}h ${t.sleepMin%60}m`) +
+        ringSVG(t.bbHigh, 'var(--success)', '體力電量', `${t.bbHigh}`, `HRV ${t.hrv} · 平衡`) +
+        ringSVG(t.trScore, 'var(--warning)', '訓練準備度', t.trScore, '傍晚 18:20 滿血');
+
+      $('#cycle-strip').innerHTML = CYCLE.map(c => `
+        <button class="day-chip p-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)] text-left transition cursor-pointer" data-day="${c.day}" aria-pressed="${c.day === state.day}">
+          <div class="flex items-center justify-between text-xs text-[var(--muted-foreground)]">
+            <span>D${c.day}</span>
+            ${c.done ? '<span style="color:var(--success)">✓</span>' : c.today ? '<span style="color:var(--primary)">●</span>' : ''}
+          </div>
+          <div class="text-xs font-medium mt-1 truncate">${c.name}</div>
+        </button>
+      `).join('');
+
+      $$('#cycle-strip button').forEach(b => b.onclick = () => { state.day = Number(b.dataset.day); renderToday(); });
+      $('#lower-switch-row').classList.toggle('hidden', state.day !== 3);
+      $$('[data-feel]').forEach(b => b.setAttribute('aria-pressed', Number(b.dataset.feel) === state.feel));
+      $$('[data-lower]').forEach(b => b.setAttribute('aria-pressed', b.dataset.lower === state.lower));
+      $('#sync-stamp').textContent = `同步：${DATA.generatedAt.slice(5, 16)}`;
+    }
+
+    // ==================== TAB 2: INVEST ====================
+    function miniSparkline(series, strokeColor) {
+      if (!series || series.length < 2) return '';
+      const W = 220, H = 48, p = 4;
+      const vals = series.map(s => s[1]);
+      const mn = Math.min(...vals), mx = Math.max(...vals);
+      const x = i => p + (i / (vals.length - 1)) * (W - p * 2);
+      const y = v => p + (H - p * 2) - ((v - mn) / (mx - mn || 1)) * (H - p * 2);
+      const pts = vals.map((v, i) => `${i === 0 ? 'M' : 'L'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+      const lastX = x(vals.length - 1).toFixed(1), lastY = y(vals[vals.length - 1]).toFixed(1);
+      return `<svg viewBox="0 0 ${W} ${H}" class="w-40 sm:w-48 h-12 shrink-0">
+        <path d="${pts}" fill="none" stroke="${strokeColor}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+        <circle cx="${lastX}" cy="${lastY}" r="3.2" fill="${strokeColor}" />
+      </svg>`;
+    }
+
+    function renderGridCard(sym) {
+      const spec = STEPPED_GRIDS[sym];
+      const fills = state.fills[sym] || {};
+      const q = (DATA.market && DATA.market.stocks && DATA.market.stocks[sym]) || { price: 0, changePct: 0, change: 0, streak: 0 };
+      const price = q.price || 0;
+      const isUp = q.change >= 0;
+      const chgColor = isUp ? 'var(--error)' : 'var(--success)';
+
+      // Compute exact holdings & invested cost from filled rungs
+      let totalShares = 0, investedUsd = 0, realizedUsd = 0;
+      const activeLowBuys = [];
+      spec.rungs.forEach(r => {
+        if (!fills[r.id]) return;
+        if (r.side === 'base' || r.side === 'buy') {
+          totalShares += r.shares;
+          investedUsd += r.shares * r.price;
+          if (r.side === 'buy') activeLowBuys.push(r);
+        } else if (r.side === 'sell') {
+          totalShares = Math.max(spec.coreShares, totalShares - r.shares);
+          realizedUsd += r.shares * r.price;
+        }
+      });
+      const swingShares = Math.max(0, totalShares - spec.coreShares);
+      const buyCountShares = spec.rungs.filter(r => fills[r.id] && (r.side === 'base' || r.side === 'buy')).reduce((a, r) => a + r.shares, 0);
+      const avgCost = buyCountShares > 0 ? investedUsd / buyCountShares : 0;
+      const mktVal = totalShares * price;
+      const costBasis = totalShares * avgCost;
+      const pnlUsd = costBasis > 0 ? mktVal - costBasis : 0;
+      const pnlPct = costBasis > 0 ? (pnlUsd / costBasis) * 100 : 0;
+      const remainUsd = Math.max(0, spec.budgetUsd - investedUsd);
+
+      // Find next unfilled BUY rung (highest price <= current or highest unfilled buy rung below current)
+      const buyCandidates = spec.rungs.filter(r => (r.side === 'buy' || (r.side === 'base' && !fills[r.id])) && !fills[r.id]);
+      const nextBuy = buyCandidates.find(r => r.price <= price) || buyCandidates[0] || null;
+
+      // Find next SELL target: if low-tier buy is filled, offer paired +$20 sell first; else lowest unfilled high-tier sell rung
+      const pStep = spec.pairedStep || 20;
+      let nextSell = null;
+      if (activeLowBuys.length > 0) {
+        const lowestFilled = activeLowBuys[activeLowBuys.length - 1];
+        nextSell = {
+          price: lowestFilled.price + pStep,
+          shares: lowestFilled.shares,
+          paired: true,
+          profitUsd: lowestFilled.shares * pStep,
+        };
+      } else {
+        const sellCandidates = spec.rungs.filter(r => r.side === 'sell' && !fills[r.id]).sort((a, b) => a.price - b.price);
+        nextSell = sellCandidates[0] || null;
+      }
+
+      const distBuyPct = (nextBuy && price > 0) ? ((nextBuy.price - price) / price) * 100 : null;
+      const distSellPct = (nextSell && price > 0) ? ((nextSell.price - price) / price) * 100 : null;
+
+      // Smart signal banner (includes anti-breakout risk thresholds!)
+      let signalText = '區間內運行・依 GTC 預掛單自動等待成交';
+      let signalColor = 'var(--muted-foreground)';
+      let posColor = 'var(--chart-1)';
+
+      if (price <= spec.stopBuy) {
+        signalText = `🛑 跌破防破網線 $${spec.stopBuy}！停止加碼，嚴控總預算`;
+        signalColor = 'var(--error)';
+        posColor = 'var(--error)';
+      } else if (price <= spec.reduceThreshold) {
+        signalText = `⚠️ 跌破 $${spec.reduceThreshold} 門檻：反彈時優先分批減碼低檔波段倉`;
+        signalColor = 'var(--warning)';
+        posColor = 'var(--warning)';
+      } else if (nextBuy && Math.abs(distBuyPct) <= 3.5) {
+        signalText = `⚡ 逼近買點 $${nextBuy.price}（差 ${distBuyPct.toFixed(1)}%）· 確認 GTC 預掛買 ${nextBuy.shares} 股（$${(nextBuy.price * nextBuy.shares).toLocaleString()}）`;
+        signalColor = 'var(--chart-1)';
+      } else if (nextSell && distSellPct <= 3.5) {
+        signalText = `💰 逼近賣點 $${nextSell.price}（+${distSellPct.toFixed(1)}%）· 確認 GTC 預掛賣 ${nextSell.shares} 股`;
+        signalColor = 'var(--error)';
+      } else if (nextBuy && nextSell) {
+        signalText = `⏸ 免動作・等 GTC 成交（下買 $${nextBuy.price} ${distBuyPct.toFixed(1)}% / 上賣 $${nextSell.price} +${distSellPct.toFixed(1)}%）`;
+      }
+
+      const clampedPct = Math.max(0, Math.min(100, ((price - spec.rangeMin) / (spec.rangeMax - spec.rangeMin)) * 100));
+      const streakTxt = q.streak >= 2 ? `連 ${q.streak} 漲` : q.streak <= -2 ? `連 ${Math.abs(q.streak)} 跌` : '';
+
+      // Visual tick markers for each rung
+      let ticks = '';
+      spec.rungs.forEach(r => {
+        const pct = Math.max(0, Math.min(100, ((r.price - spec.rangeMin) / (spec.rangeMax - spec.rangeMin)) * 100));
+        ticks += `<span class="absolute top-0 bottom-0 w-px bg-[var(--border)]" style="left:${pct}%"></span>`;
+      });
+
+      // Full clickable ladder rows (one-tap fill toggle, zero typing!)
+      const ladderRows = spec.rungs.map(r => {
+        const done = !!fills[r.id];
+        const amt = (r.price * r.shares).toLocaleString();
+        const badgeText = r.side === 'sell' ? `賣 ${r.shares} 股` : r.side === 'base' ? `基準 ${r.shares} 股` : `買 ${r.shares} 股`;
+        const sideCol = r.side === 'sell' ? 'var(--error)' : r.side === 'base' ? 'var(--foreground)' : 'var(--chart-1)';
+        const isNext = (nextBuy && nextBuy.id === r.id) || (nextSell && !nextSell.paired && nextSell.id === r.id);
+        return `
+          <button type="button" data-toggle-rung="${sym}:${r.id}"
+            class="w-full flex items-center justify-between gap-2 py-2 px-2.5 rounded-lg text-xs text-left transition cursor-pointer ${done ? 'bg-[var(--card)] border border-[var(--primary)]/40' : isNext ? 'bg-[var(--card)]/60 border border-dashed border-[var(--border)]' : 'hover:bg-[var(--card)]/50'}">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-4 h-4 rounded flex items-center justify-center border text-[12px] shrink-0" style="${done ? 'background:var(--primary);color:var(--primary-foreground);border-color:var(--primary)' : 'border-color:var(--border)'}">${done ? '✓' : ''}</span>
+              <span class="font-mono font-semibold tabular-nums">$${r.price}</span>
+              <span class="font-medium shrink-0" style="color:${sideCol}">${badgeText}</span>
+            </div>
+            <div class="text-right text-[var(--muted-foreground)] truncate">
+              <span class="font-mono">$${amt}</span>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      return `
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 space-y-4">
+          <!-- Header -->
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="text-sm font-semibold">${spec.name}</span>
+                <span class="text-xs font-mono text-[var(--muted-foreground)]">${sym} · 預算 ${spec.budgetTwd}</span>
+              </div>
+              <div class="flex items-baseline gap-2 mt-1">
+                <span class="text-xl font-semibold font-mono tabular-nums">$${price.toFixed(2)}</span>
+                <span class="text-xs font-mono font-medium" style="color:${chgColor}">${q.change >= 0 ? '+' : ''}${q.changePct.toFixed(2)}%${streakTxt ? ` · ${streakTxt}` : ''}</span>
+              </div>
+            </div>
+            <span class="px-2.5 py-1 rounded-full text-xs font-mono bg-[var(--background)] border border-[var(--border)] text-[var(--muted-foreground)]">
+              ${totalShares} 股
+            </span>
+          </div>
+
+          <!-- Smart GTC Action Signal -->
+          <div class="px-3 py-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)] text-xs font-medium leading-relaxed" style="color:${signalColor}">
+            ${signalText}
+          </div>
+
+          <!-- Visual Range Progress -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between text-xs text-[var(--muted-foreground)]">
+              <span>底倉 <strong class="text-[var(--foreground)]">${spec.coreShares}</strong> ＋ 波段 <strong class="text-[var(--foreground)]">${swingShares}</strong> 股</span>
+              <span class="font-mono">停買 $${spec.stopBuy} · 減碼 $${spec.reduceThreshold}</span>
+            </div>
+            <div class="relative h-2.5 rounded-full bg-[var(--background)] border border-[var(--border)] overflow-visible">
+              ${ticks}
+              <div class="h-full rounded-full opacity-35" style="width:${clampedPct.toFixed(1)}%; background:${posColor}"></div>
+              <span class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full border-2 border-[var(--card)] shadow" style="left:${clampedPct.toFixed(1)}%; background:${posColor}"></span>
+            </div>
+            <div class="flex items-center justify-between text-xs font-mono text-[var(--muted-foreground)]">
+              <span>$${spec.rangeMin} (滿 ${spec.maxShares} 股)</span>
+              <span>$${spec.rangeMax} (留 ${spec.coreShares} 底倉)</span>
+            </div>
+          </div>
+
+          <!-- Next GTC Buy & Sell (Zero Math!) -->
+          <div class="grid grid-cols-2 gap-2">
+            <div class="p-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)]">
+              <div class="text-xs text-[var(--muted-foreground)]">下一 GTC 買單</div>
+              ${nextBuy ? `
+                <div class="text-sm font-semibold font-mono tabular-nums mt-0.5">$${nextBuy.price} · 買 ${nextBuy.shares} 股</div>
+                <div class="text-xs text-[var(--muted-foreground)] font-mono">$${(nextBuy.price * nextBuy.shares).toLocaleString()} (${distBuyPct.toFixed(1)}%)</div>
+              ` : `<div class="text-sm font-medium mt-0.5">已買滿上限</div>`}
+            </div>
+            <div class="p-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)]">
+              <div class="text-xs text-[var(--muted-foreground)]">${nextSell && nextSell.paired ? `配對 +$${pStep} 賣單` : '下一 GTC 賣單'}</div>
+              ${nextSell ? `
+                <div class="text-sm font-semibold font-mono tabular-nums mt-0.5">$${nextSell.price} · 賣 ${nextSell.shares} 股</div>
+                <div class="text-xs text-[var(--muted-foreground)] font-mono">${nextSell.paired ? `配對賺 +$${nextSell.profitUsd}` : `$${(nextSell.price * nextSell.shares).toLocaleString()} (+${distSellPct.toFixed(1)}%)`}</div>
+              ` : `<div class="text-sm font-medium mt-0.5">僅剩底倉</div>`}
+            </div>
+          </div>
+
+          <!-- Holdings & Remaining Budget Summary -->
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted-foreground)]">
+            <span>均價 <strong class="font-mono text-[var(--foreground)]">$${avgCost.toFixed(1)}</strong> · 剩餘彈藥 <strong class="font-mono text-[var(--foreground)]">$${Math.round(remainUsd).toLocaleString()}</strong></span>
+            ${costBasis > 0 ? `<span class="font-mono font-medium" style="color:${pnlUsd >= 0 ? 'var(--error)' : 'var(--success)'}">${pnlUsd >= 0 ? '+' : ''}$${Math.round(pnlUsd).toLocaleString()} (${pnlPct >= 0 ? '+' : ''}${pnlPct.toFixed(1)}%)</span>` : ''}
+          </div>
+
+          <!-- Collapsible Full Stepped Ladder (One-Tap Fill Toggle) -->
+          <details class="pt-1.5 border-t border-[var(--border)]/60">
+            <summary class="text-xs text-[var(--muted-foreground)] cursor-pointer select-none hover:text-[var(--foreground)]">
+              展開完整 $10 階梯（點一下勾選已成交檔位）
+            </summary>
+            <div class="mt-2.5 space-y-1 max-h-60 overflow-y-auto pr-0.5">
+              ${ladderRows}
+            </div>
+          </details>
+        </div>
+      `;
+    }
+
+    function renderInvest() {
+      const m = DATA.market;
+      if (!m) return;
+      const tw = m.twse;
+      const out = tw.outlook || {};
+      const isTwUp = (tw.change || 0) >= 0;
+      const twColor = isTwUp ? 'var(--error)' : 'var(--success)';
+      const toneColor = out.tone === 'bull' ? 'var(--error)' : out.tone === 'bear' ? 'var(--success)' : 'var(--warning)';
+
+      // 1. TWSE Hero Card
+      $('#twse-hero-card').innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-xs font-medium text-[var(--muted-foreground)]">台股大盤 · ${tw.date || m.date} 收盤</span>
+          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border" style="border-color:${toneColor}; color:${toneColor}">
+            <span class="w-1.5 h-1.5 rounded-full" style="background:${toneColor}"></span>短線研判：${out.bias || '震盪整理'}
+          </span>
+        </div>
+
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div>
+            <div class="flex flex-wrap items-baseline gap-2.5">
+              <span class="text-2xl sm:text-3xl font-semibold font-mono tabular-nums">${(tw.price || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+              <span class="text-sm font-mono font-medium" style="color:${twColor}">${tw.change >= 0 ? '+' : ''}${tw.change} (${tw.changePct >= 0 ? '+' : ''}${tw.changePct}%)</span>
+            </div>
+            <div class="flex flex-wrap gap-2 mt-3">
+              ${tw.turnoverYi ? `<span class="px-2.5 py-1 rounded-full text-xs bg-[var(--background)] border border-[var(--border)]">成交 ${Math.round(tw.turnoverYi).toLocaleString()} 億</span>` : ''}
+              ${tw.otc ? `<span class="px-2.5 py-1 rounded-full text-xs bg-[var(--background)] border border-[var(--border)]">櫃買 ${tw.otc.changePct}%</span>` : ''}
+              ${tw.sox ? `<span class="px-2.5 py-1 rounded-full text-xs bg-[var(--background)] border border-[var(--border)]">費半 ${tw.sox.changePct >= 0 ? '+' : ''}${tw.sox.changePct}%</span>` : ''}
+              ${tw.ixic ? `<span class="px-2.5 py-1 rounded-full text-xs bg-[var(--background)] border border-[var(--border)]">那指 ${tw.ixic.changePct >= 0 ? '+' : ''}${tw.ixic.changePct}%</span>` : ''}
+            </div>
+          </div>
+          ${miniSparkline(tw.series, twColor)}
+        </div>
+
+        <div class="p-3.5 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-1.5">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span class="font-semibold">明日盤勢重點</span>
+            <span class="font-mono text-[var(--muted-foreground)]">觀察支撐 ${out.support} · 壓力 ${out.resistance}</span>
+          </div>
+          <p class="text-xs sm:text-sm text-[var(--muted-foreground)] leading-relaxed">${out.summary || ''}</p>
+        </div>
+
+        <details>
+          <summary class="text-xs text-[var(--muted-foreground)] cursor-pointer select-none hover:text-[var(--foreground)]">查看漲跌研判依據</summary>
+          <div class="mt-2.5 pt-2.5 border-t border-[var(--border)]/70 space-y-1 text-xs text-[var(--muted-foreground)]">
+            ${(out.reasons || []).map(r => `<p>• ${r}</p>`).join('')}
+          </div>
+        </details>
+      `;
+
+      // 2. Institutional Flows Card
+      const inst = tw.institutional;
+      if (inst) {
+        const flowColor = v => v >= 0 ? 'var(--error)' : 'var(--success)';
+        const dateNote = inst.isToday
+          ? `${inst.date} 當日盤後統計`
+          : `${inst.date} 最新已公布（今日數據將於 15:00 後同步更新）`;
+
+        $('#inst-card').innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-semibold">外資・自營商・投信買賣超</h3>
+            <span class="text-xs text-[var(--muted-foreground)]">${dateNote}</span>
+          </div>
+          <div class="grid grid-cols-3 gap-3">
+            <div class="p-3.5 rounded-xl bg-[var(--background)] border border-[var(--border)]">
+              <div class="text-xs text-[var(--muted-foreground)]">外資及陸資</div>
+              <div class="text-base sm:text-lg font-semibold font-mono tabular-nums mt-1" style="color:${flowColor(inst.foreign)}">${fmtYi(inst.foreign)}</div>
+            </div>
+            <div class="p-3.5 rounded-xl bg-[var(--background)] border border-[var(--border)]">
+              <div class="text-xs text-[var(--muted-foreground)]">自營商合計</div>
+              <div class="text-base sm:text-lg font-semibold font-mono tabular-nums mt-1" style="color:${flowColor(inst.dealerTotal)}">${fmtYi(inst.dealerTotal)}</div>
+              <div class="text-xs text-[var(--muted-foreground)] font-mono mt-0.5">自 ${inst.dealerSelf >= 0 ? '+' : ''}${inst.dealerSelf} / 避 ${inst.dealerHedge >= 0 ? '+' : ''}${inst.dealerHedge}</div>
+            </div>
+            <div class="p-3.5 rounded-xl bg-[var(--background)] border border-[var(--border)]">
+              <div class="text-xs text-[var(--muted-foreground)]">投信</div>
+              <div class="text-base sm:text-lg font-semibold font-mono tabular-nums mt-1" style="color:${flowColor(inst.trust)}">${fmtYi(inst.trust)}</div>
+            </div>
+          </div>
+          <div class="flex items-center justify-between text-xs pt-1 border-t border-[var(--border)]/60">
+            <span class="text-[var(--muted-foreground)]">三大法人合計</span>
+            <span class="font-mono font-semibold" style="color:${flowColor(inst.total)}">${fmtYi(inst.total)}</span>
+          </div>
+        `;
+      }
+
+      // 3. Today's TWSE Market News Analysis
+      const brief = m.twseBrief;
+      const twNews = m.twseNews || [];
+      $('#twse-news-card').innerHTML = `
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-semibold">今日台股大盤新聞分析</h3>
+          <span class="text-xs text-[var(--muted-foreground)]">${m.date} 盤後整理</span>
+        </div>
+        ${brief ? `
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            ${brief.points.map(pt => `
+              <div class="p-3 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-1">
+                <div class="text-xs font-semibold">${pt.k}</div>
+                <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">${pt.v}</p>
+              </div>
+            `).join('')}
+          </div>
+        ` : ''}
+        <div class="divide-y divide-[var(--border)]/60">
+          ${twNews.map(n => `
+            <article class="py-3 first:pt-0 last:pb-0 space-y-1">
+              <div class="flex items-center justify-between gap-2 text-xs text-[var(--muted-foreground)]">
+                <span class="px-2 py-0.5 rounded-full bg-[var(--background)] border border-[var(--border)]">${n.tag || '台股'}</span>
+                <span>${n.source} · ${n.time}</span>
+              </div>
+              <a href="${n.url}" target="_blank" rel="noopener noreferrer" class="block text-sm font-medium hover:underline leading-snug">${n.title}</a>
+              ${n.summary ? `<p class="text-xs text-[var(--muted-foreground)] leading-relaxed">${n.summary}</p>` : ''}
+            </article>
+          `).join('')}
+        </div>
+      `;
+
+      // 4. Stepped Grid Cards (SPCX & NVDA)
+      $('#grid-cards').innerHTML = renderGridCard('SPCX') + renderGridCard('NVDA');
+
+      $$('[data-toggle-rung]').forEach(btn => {
+        btn.onclick = () => {
+          const [sym, rungId] = btn.dataset.toggleRung.split(':');
+          state.fills[sym] = state.fills[sym] || {};
+          state.fills[sym][rungId] = !state.fills[sym][rungId];
+          saveFills(state.fills);
+          renderInvest();
+        };
+      });
+
+      // 5. SpaceX Daily News
+      $('#news-date-tag').textContent = `${m.date} 當日精選`;
+      $('#spacex-news-list').innerHTML = (m.spacexNews || []).map(n => `
+        <article class="py-3.5 first:pt-0 last:pb-0 space-y-1.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="px-2 py-0.5 rounded-full text-xs bg-[var(--background)] border border-[var(--border)] text-[var(--muted-foreground)]">${n.tag || 'SpaceX'}</span>
+            <span class="text-xs text-[var(--muted-foreground)]">${n.source} · ${n.time}</span>
+          </div>
+          <a href="${n.url}" target="_blank" rel="noopener noreferrer" class="block text-sm font-medium hover:underline leading-snug">${n.title}</a>
+          ${n.summary ? `<p class="text-xs text-[var(--muted-foreground)] leading-relaxed">${n.summary}</p>` : ''}
+        </article>
+      `).join('');
+    }
+
+    // ==================== TAB 3: TRENDS ====================
+    function renderAreaTrend(containerId, rows) {
+      const el = $(containerId);
+      const W = 620, H = 190, pL = 32, pR = 12, pT = 14, pB = 26;
+      const cw = W - pL - pR, ch = H - pT - pB, n = rows.length;
+      const x = i => pL + (n <= 1 ? cw / 2 : (i / (n - 1)) * cw);
+      const y = v => pT + ch - ((v - 20) / 85) * ch;
+
+      let line1 = '', area1 = '', line2 = '', firstX = null, lastX = null;
+      let d1 = false, d2 = false;
+      rows.forEach((r, i) => {
+        if (r[5] > 0) {
+          const px = x(i).toFixed(1), py = y(r[5]).toFixed(1);
+          line1 += `${d1 ? 'L' : 'M'}${px},${py} `;
+          if (!d1) { firstX = px; area1 = `M${px},${pT + ch} L${px},${py} `; }
+          else area1 += `L${px},${py} `;
+          lastX = px; d1 = true;
+        }
+        if (r[3] > 0) {
+          line2 += `${d2 ? 'L' : 'M'}${x(i).toFixed(1)},${y(r[3]).toFixed(1)} `;
+          d2 = true;
+        }
+      });
+      if (firstX && lastX) area1 += `L${lastX},${pT + ch} Z`;
+
+      let svg = `<svg viewBox="0 0 ${W} ${H}" class="w-full h-auto min-w-[300px]">
+        <defs>
+          <linearGradient id="gSleep" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="var(--chart-1)" stop-opacity="0.25" />
+            <stop offset="100%" stop-color="var(--chart-1)" stop-opacity="0.0" />
+          </linearGradient>
+        </defs>`;
+
+      [40, 70, 100].forEach(v => {
+        const yy = y(v);
+        svg += `<line x1="${pL}" y1="${yy}" x2="${W - pR}" y2="${yy}" stroke="var(--border)" stroke-dasharray="3 4" opacity="0.6" />`;
+        svg += `<text x="${pL - 6}" y="${yy + 4}" text-anchor="end">${v}</text>`;
+      });
+
+      if (area1) svg += `<path d="${area1}" fill="url(#gSleep)" />`;
+      if (line1) svg += `<path d="${line1}" fill="none" stroke="var(--chart-1)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />`;
+      if (line2) svg += `<path d="${line2}" fill="none" stroke="var(--chart-2)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.85" />`;
+
+      [0, Math.floor((n - 1) / 2), n - 1].forEach(i => {
+        svg += `<text x="${x(i)}" y="${H - 6}" text-anchor="middle">${rows[i][0].slice(5)}</text>`;
+      });
+
+      const sw = cw / Math.max(1, n);
+      rows.forEach((r, i) => {
+        svg += `<rect class="hv" data-i="${i}" x="${(x(i) - sw/2).toFixed(1)}" y="${pT}" width="${Math.max(4, sw).toFixed(1)}" height="${ch}" fill="transparent" />`;
+      });
+      svg += `</svg>`;
+      el.innerHTML = svg;
+      el.querySelectorAll('.hv').forEach(rc => {
+        rc.onmousemove = e => {
+          const r = rows[Number(rc.dataset.i)];
+          showTip(e, `<div class="font-medium">${r[0]}</div><div class="text-[var(--muted-foreground)] mt-0.5">睡眠 <strong>${r[5]??'—'} 分</strong> (${fmtH(r[6])})<br/>HRV <strong>${r[3]??'—'} ms</strong> · RHR ${r[2]??'—'}</div>`);
+        };
+        rc.onmouseleave = hideTip;
+      });
+    }
+
+    function renderBarTrend(containerId, items, opts) {
+      const el = $(containerId);
+      const W = 620, H = 175, pL = 40, pR = 12, pT = 12, pB = 26;
+      const cw = W - pL - pR, ch = H - pT - pB, n = items.length;
+      const maxV = Math.max(opts.minMax || 10, ...items.map(d => d.val || 0)) * 1.12;
+      const y = v => pT + ch - (v / maxV) * ch;
+      const step = cw / Math.max(1, n);
+      const bw = Math.max(4, Math.min(24, step * 0.62));
+
+      let svg = `<svg viewBox="0 0 ${W} ${H}" class="w-full h-auto min-w-[300px]">`;
+      if (opts.goal) {
+        const gy = y(opts.goal);
+        svg += `<line x1="${pL}" y1="${gy}" x2="${W - pR}" y2="${gy}" stroke="var(--muted-foreground)" stroke-dasharray="4 4" opacity="0.45" />`;
+      }
+      [0, Math.round(maxV / 2), Math.round(maxV)].forEach(v => {
+        const yy = y(v);
+        svg += `<text x="${pL - 6}" y="${yy + 4}" text-anchor="end">${opts.fmtY ? opts.fmtY(v) : v}</text>`;
+      });
+
+      items.forEach((d, i) => {
+        const cx = pL + step * i + step / 2;
+        const h = Math.max(2, (d.val / maxV) * ch);
+        const yy = pT + ch - h;
+        const fill = opts.goal && d.val >= opts.goal ? 'var(--chart-1)' : (opts.color || 'var(--chart-2)');
+        svg += `<rect class="hv" data-i="${i}" x="${(cx - bw/2).toFixed(1)}" y="${yy.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="4" fill="${fill}" opacity="0.82" />`;
+      });
+
+      const idxs = n <= 14 ? items.map((_, i) => i) : [0, Math.floor((n-1)*0.33), Math.floor((n-1)*0.66), n-1];
+      [...new Set(idxs)].forEach(i => {
+        const cx = pL + step * i + step / 2;
+        if (n <= 14 && i % 2 === 1 && n > 10) return;
+        svg += `<text x="${cx}" y="${H - 6}" text-anchor="middle">${items[i].label}</text>`;
+      });
+
+      svg += `</svg>`;
+      el.innerHTML = svg;
+      el.querySelectorAll('.hv').forEach(rc => {
+        rc.onmousemove = e => showTip(e, opts.tip(items[Number(rc.dataset.i)]));
+        rc.onmouseleave = hideTip;
+      });
+    }
+
+    function renderTrends() {
+      $$('[data-range]').forEach(b => b.setAttribute('aria-selected', Number(b.dataset.range) === state.range));
+      const slice = DATA.daily.slice(-state.range);
+
+      const avg = idx => {
+        const v = slice.map(r => r[idx]).filter(x => x != null && x > 0);
+        return v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0;
+      };
+      $('#trend-sleep-summary').textContent = `平均睡眠分數 ${avg(5).toFixed(0)} 分（${fmtH(avg(6))}）· 平均 HRV ${avg(3).toFixed(0)} ms`;
+      renderAreaTrend('#chart-recovery', slice);
+
+      $('#trend-steps-summary').textContent = `近 ${slice.length} 天日均 ${Math.round(avg(1)).toLocaleString()} 步`;
+      renderBarTrend('#chart-steps', slice.map(r => ({ label: r[0].slice(5), full: r[0], val: r[1] || 0 })), {
+        goal: 10000, minMax: 15000, fmtY: v => v >= 1000 ? `${Math.round(v/1000)}k` : v,
+        tip: d => `<div class="font-medium">${d.full}</div><div class="text-[var(--muted-foreground)]">${d.val.toLocaleString()} 步</div>`
+      });
+
+      const byM = {};
+      DATA.activities.forEach(a => {
+        const ym = a[0].slice(0, 7);
+        byM[ym] = (byM[ym] || 0) + (a[3] || 0);
+      });
+      const mItems = Object.entries(byM).sort((a, b) => a[0].localeCompare(b[0])).slice(-12).map(([k, v]) => ({
+        label: k.slice(2).replace('-', '/'), full: k, val: Math.round(v * 10) / 10
+      }));
+      const totKm = mItems.reduce((a, b) => a + b.val, 0);
+      $('#trend-month-summary').textContent = `近 12 個月累計 ${Math.round(totKm)} km`;
+      renderBarTrend('#chart-months', mItems, {
+        color: 'var(--chart-3)', minMax: 100,
+        tip: d => `<div class="font-medium">${d.full}</div><div class="text-[var(--muted-foreground)]">總距離 ${d.val} km</div>`
+      });
+    }
+
+    // ==================== TAB 4: HISTORY ====================
+    function renderHistory() {
+      const b = DATA.benchmarks;
+      const cards = [
+        { k: '5K 最佳', v: '26:58', s: '預測 27:17' },
+        { k: '10K 最佳', v: '55:18', s: '預測 57:10' },
+        { k: '半程馬拉松', v: '2:20:17', s: '台南半馬' },
+        { k: '體能年齡', v: `${b.fitnessAge.current} 歲`, s: '靜止心率 44 bpm' },
+      ];
+      $('#milestones-grid').innerHTML = cards.map(c => `
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4">
+          <div class="text-xs text-[var(--muted-foreground)]">${c.k}</div>
+          <div class="text-lg font-semibold font-mono tabular-nums mt-1">${c.v}</div>
+          <div class="text-xs text-[var(--muted-foreground)] mt-0.5">${c.s}</div>
+        </div>
+      `).join('');
+
+      $$('[data-filter]').forEach(btn => btn.setAttribute('aria-pressed', btn.dataset.filter === state.filter));
+      const list = DATA.activities.filter(a => state.filter === 'all' || a[2] === state.filter).slice(0, 20);
+      $('#workout-feed').innerHTML = list.map(a => {
+        const meta = TYPE_META[a[2]] || { label: a[2], color: 'var(--muted-foreground)' };
+        const detail = a[3] > 0
+          ? `${a[3].toFixed(1)} km · ${Math.round(a[4])} 分${a[2] === 'running' && a[10] ? ` · ${fmtPace(a[10])}/km` : ''}`
+          : `${Math.round(a[4])} 分鐘${a[5] ? ` · 心率 ${a[5]}` : ''}`;
+        return `
+          <div class="py-3 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${meta.color}"></span>
+              <div class="min-w-0">
+                <div class="text-sm font-medium truncate">${a[1]}</div>
+                <div class="text-xs text-[var(--muted-foreground)]">${a[0].slice(0, 10)} · ${meta.label}</div>
+              </div>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="text-xs sm:text-sm font-medium font-mono tabular-nums">${detail}</div>
+              <div class="text-xs text-[var(--muted-foreground)] font-mono">${a[7] ? `${a[7]} kcal` : ''}</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ==================== INIT ====================
+    function init() {
+      $$('[data-tab]').forEach(b => b.onclick = () => {
+        state.tab = b.dataset.tab;
+        $$('[data-tab]').forEach(x => x.setAttribute('aria-selected', x === b));
+        ['today', 'invest', 'trends', 'history'].forEach(t => $(`#view-${t}`).classList.toggle('hidden', t !== state.tab));
+        if (state.tab === 'invest') renderInvest();
+        if (state.tab === 'trends') renderTrends();
+        if (state.tab === 'history') renderHistory();
+      });
+
+      $$('[data-feel]').forEach(b => b.onclick = () => { state.feel = Number(b.dataset.feel); renderToday(); });
+      $$('[data-lower]').forEach(b => b.onclick = () => { state.lower = b.dataset.lower; renderToday(); });
+      $$('[data-range]').forEach(b => b.onclick = () => { state.range = Number(b.dataset.range); renderTrends(); });
+      $$('[data-filter]').forEach(b => b.onclick = () => { state.filter = b.dataset.filter; renderHistory(); });
+
+      renderToday();
+    }
+
+    
+  
+    // ==================== PWA WEB CRYPTO AES-256-GCM LOADER ====================
+    const PASS_KEY = 'daily_brief_passcode_v1';
+    let initialized = false;
+
+    function b64ToBytes(b64) {
+      const bin = atob(b64);
+      const out = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+      return out;
+    }
+
+    async function decryptBlob(blob, passcode) {
+      const enc = new TextEncoder();
+      const baseKey = await crypto.subtle.importKey('raw', enc.encode(passcode), 'PBKDF2', false, ['deriveKey']);
+      const aesKey = await crypto.subtle.deriveKey(
+        { name: 'PBKDF2', salt: b64ToBytes(blob.salt), iterations: blob.iter || 100000, hash: 'SHA-256' },
+        baseKey,
+        { name: 'AES-GCM', length: 256 },
+        false,
+        ['decrypt']
+      );
+      const plainBuf = await crypto.subtle.decrypt(
+        { name: 'AES-GCM', iv: b64ToBytes(blob.iv) },
+        aesKey,
+        b64ToBytes(blob.ct)
+      );
+      return JSON.parse(new TextDecoder().decode(plainBuf));
+    }
+
+    function updateDynamicHeaderDate() {
+      const dStr = (DATA && DATA.today && DATA.today.date) || '';
+      if (!dStr) return;
+      const dtObj = new Date(dStr + 'T00:00:00');
+      const wdays = ['日', '一', '二', '三', '四', '五', '六'];
+      const [y, m, d] = dStr.split('-');
+      $('#greeting-date').textContent = `${y} 年 ${Number(m)} 月 ${Number(d)} 日 · 週${wdays[dtObj.getDay()]}`;
+    }
+
+    async function loadAndUnlock(passcode, saveOnSuccess = true) {
+      const res = await fetch(`./data.enc.json?t=${Date.now()}`, { cache: 'no-store' });
+      if (!res.ok) throw new Error('無法讀取加密資料檔');
+      const blob = await res.json();
+      DATA = await decryptBlob(blob, passcode);
+      if (saveOnSuccess) {
+        try { localStorage.setItem(PASS_KEY, passcode); } catch (_) {}
+      }
+      $('#lock-screen').classList.add('hidden');
+      $('#app-shell').classList.remove('hidden');
+      updateDynamicHeaderDate();
+      if (!initialized) {
+        init();
+        initialized = true;
+      } else {
+        renderToday();
+        if (state.tab === 'invest') renderInvest();
+        if (state.tab === 'trends') renderTrends();
+        if (state.tab === 'history') renderHistory();
+      }
+    }
+
+    (async function bootstrapPWA() {
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      }
+      fetch(`./meta.json?t=${Date.now()}`, { cache: 'no-store' })
+        .then(r => r.ok ? r.json() : null)
+        .then(meta => {
+          if (meta && meta.updatedAt) {
+            $('#lock-meta').textContent = `最新同步：${meta.updatedAt} · AES-256 加密`;
+          }
+        }).catch(() => {});
+
+      const saved = (() => { try { return localStorage.getItem(PASS_KEY); } catch (_) { return null; } })();
+      if (saved) {
+        try {
+          await loadAndUnlock(saved, false);
+        } catch (_) {
+          try { localStorage.removeItem(PASS_KEY); } catch (_) {}
+        }
+      }
+
+      $('#unlock-form').onsubmit = async (e) => {
+        e.preventDefault();
+        const err = $('#unlock-error');
+        err.classList.add('hidden');
+        const pw = $('#passcode-input').value;
+        try {
+          await loadAndUnlock(pw, true);
+        } catch (_) {
+          err.textContent = '密碼錯誤或資料無法解密，請再試一次';
+          err.classList.remove('hidden');
+        }
+      };
+
+      $('#btn-refresh').onclick = async () => {
+        const btn = $('#btn-refresh');
+        const savedPw = (() => { try { return localStorage.getItem(PASS_KEY); } catch (_) { return null; } })();
+        if (!savedPw) return;
+        btn.textContent = '更新中…';
+        try {
+          await loadAndUnlock(savedPw, false);
+          btn.textContent = '✓ 已更新';
+          setTimeout(() => { btn.textContent = '↻ 更新'; }, 1500);
+        } catch (_) {
+          btn.textContent = '↻ 更新';
+        }
+      };
+
+      $('#btn-lock').onclick = () => {
+        try { localStorage.removeItem(PASS_KEY); } catch (_) {}
+        DATA = null;
+        $('#passcode-input').value = '';
+        $('#app-shell').classList.add('hidden');
+        $('#lock-screen').classList.remove('hidden');
+      };
+    })();
+
+  </script>
+</body>
+</html>

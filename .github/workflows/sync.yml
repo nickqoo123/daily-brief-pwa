@@ -1,0 +1,52 @@
+name: Daily Garmin & Market Sync
+
+on:
+  schedule:
+    # Taiwan time (UTC+8): 08:30, 15:15 (after 15:00 TWSE BFI82U), 22:30
+    - cron: "30 0 * * *"
+    - cron: "15 7 * * *"
+    - cron: "30 14 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-brief-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run encrypted Garmin + Market sync
+        env:
+          DASHBOARD_PASSCODE: ${{ secrets.DASHBOARD_PASSCODE }}
+          GARMIN_EMAIL: ${{ secrets.GARMIN_EMAIL }}
+          GARMIN_PASSWORD: ${{ secrets.GARMIN_PASSWORD }}
+          GARMIN_TOKENSTORE_B64: ${{ secrets.GARMIN_TOKENSTORE_B64 }}
+        run: python3 scripts/sync.py
+
+      - name: Commit updated encrypted data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/data.enc.json docs/meta.json
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+          else
+            git commit -m "chore: auto sync encrypted daily brief ($(TZ=Asia/Taipei date '+%Y-%m-%d %H:%M'))"
+            git push
+          fi
