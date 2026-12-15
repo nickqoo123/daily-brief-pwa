@@ -101,13 +101,115 @@ def login_garmin(tmpdir: Path) -> Garmin:
     return api
 
 
-def sync_garmin(payload: dict, now_tw: dt.datetime) -> bool:
+def upsert_weight(payload: dict, date_str: str, weight_kg: float) -> None:
+    w_map = {}
+    for item in payload.get("weights") or []:
+        if isinstance(item, list) and len(item) >= 2 and item[0] and item[1] is not None:
+            try:
+                w_map[str(item[0])[:10]] = round(float(item[1]), 2)
+            except (TypeError, ValueError):
+                continue
+    w_map[date_str] = round(float(weight_kg), 2)
+    sorted_weights = [[d, w_map[d]] for d in sorted(w_map.keys())]
+    payload["weights"] = sorted_weights
+    if sorted_weights:
+        latest_d, latest_w = sorted_weights[-1]
+        payload.setdefault("today", {})["weightKg"] = latest_w
+        payload["today"]["weightDate"] = latest_d
+
+
+def _normalize_garmin_kg(raw_val) -> float | None:
+    if raw_val is None:
+        return None
+    try:
+        v = float(raw_val)
+    except (TypeError, ValueError):
+        return None
+    if v > 500:
+        v = v / 1000.0
+    if 20.0 <= v <= 300.0:
+        return round(v, 2)
+    return None
+
+
+def parse_garmin_weights(resp) -> list[tuple[str, float]]:
+    if not isinstance(resp, dict):
+        return []
+    found: dict[str, float] = {}
+
+    for s in resp.get("dailyWeightSummaries") or []:
+        if not isinstance(s, dict):
+            continue
+        d = s.get("summaryDate") or s.get("calendarDate")
+        w_val = None
+        latest = s.get("latestWeight")
+        if isinstance(latest, dict):
+            w_val = latest.get("weight")
+            d = d or latest.get("calendarDate")
+        if w_val is None:
+            metrics = s.get("allWeightMetrics") or []
+            if metrics and isinstance(metrics[-1], dict):
+                w_val = metrics[-1].get("weight")
+                d = d or metrics[-1].get("calendarDate")
+        kg = _normalize_garmin_kg(w_val)
+        if d and kg is not None:
+            found[str(d)[:10]] = kg
+
+    for item in resp.get("dateWeightList") or []:
+        if not isinstance(item, dict):
+            continue
+        d = item.get("calendarDate")
+        kg = _normalize_garmin_kg(item.get("weight"))
+        if d and kg is not None:
+            found[str(d)[:10]] = kg
+
+    return sorted(found.items())
+
+
+def sync_garmin(
+    payload: dict,
+    now_tw: dt.datetime,
+    weight_entry: tuple[str, float] | None = None,
+    weight_only: bool = False,
+) -> tuple[bool, bool | None]:
     today = now_tw.date()
     start = today - dt.timedelta(days=3)
     s_str, e_str = start.isoformat(), today.isoformat()
+    garmin_weight_uploaded: bool | None = None
 
     with tempfile.TemporaryDirectory() as td:
         api = login_garmin(Path(td))
+
+        if weight_entry is not None:
+            w_date, w_kg = weight_entry
+            ts_iso = (
+                now_tw.isoformat(timespec="seconds")
+                if w_date == e_str
+                else f"{w_date}T08:00:00+08:00"
+            )
+            try:
+                api.add_weigh_in(weight=w_kg, unitKey="kg", timestamp=ts_iso)
+                garmin_weight_uploaded = True
+                print(f"[info] Uploaded weigh-in to Garmin Connect ({w_date})")
+            except Exception as exc:
+                garmin_weight_uploaded = False
+                print(f"[warn] Garmin add_weigh_in failed: {type(exc).__name__}: {exc}")
+
+        try:
+            lookback_days = 180 if not payload.get("weights") else 14
+            w_start = (today - dt.timedelta(days=lookback_days)).isoformat()
+            weigh_resp = api.get_weigh_ins(w_start, e_str)
+            for d_str, kg in parse_garmin_weights(weigh_resp):
+                upsert_weight(payload, d_str, kg)
+        except Exception as exc:
+            print(f"[warn] Garmin get_weigh_ins failed (kept cached weights): {type(exc).__name__}: {exc}")
+
+        if weight_entry is not None:
+            upsert_weight(payload, weight_entry[0], weight_entry[1])
+
+        if weight_only:
+            return True, garmin_weight_uploaded
+
         daily_map = {r[0]: r for r in payload.get("daily", [])}
 
         steps_list = api.get_daily_steps(s_str, e_str) or []
@@ -247,7 +349,7 @@ def sync_garmin(payload: dict, now_tw: dt.datetime) -> bool:
             "acuteLoad": acwr_dto.get("dailyTrainingLoadAcute", payload["today"].get("acuteLoad")),
             "chronicLoad": acwr_dto.get("dailyTrainingLoadChronic", payload["today"].get("chronicLoad")),
         })
-    return True
+    return True, garmin_weight_uploaded
 
 
 def fetch_quote(symbol: str, fallback: dict | None = None):
@@ -528,10 +630,46 @@ def sync_market(now_tw: dt.datetime, existing_market: dict | None):
     }
 
 
+def parse_weight_input(
+    raw_weight: str | None,
+    raw_date: str | None,
+    passcode: str,
+    now_tw: dt.datetime,
+) -> tuple[str, float] | None:
+    raw = (raw_weight or "").strip()
+    if not raw:
+        return None
+    date_str = (raw_date or "").strip()
+    if raw.startswith("enc:"):
+        blob = json.loads(base64.b64decode(raw[4:]).decode("utf-8"))
+        dec = decrypt_payload(blob, passcode)
+        w_val = float(dec["w"])
+        date_str = str(dec.get("d") or date_str or "").strip()
+    else:
+        w_val = float(raw)
+
+    if not (20.0 <= w_val <= 300.0):
+        raise SystemExit("ERROR: weight_kg must be between 20 and 300 kg.")
+
+    if date_str:
+        try:
+            dt.date.fromisoformat(date_str[:10])
+            date_str = date_str[:10]
+        except ValueError as exc:
+            raise SystemExit(f"ERROR: invalid weight_date format: {date_str}") from exc
+    else:
+        date_str = now_tw.date().isoformat()
+
+    return date_str, round(w_val, 2)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--seed", help="Optional plaintext seed JSON for initial encrypted build")
     parser.add_argument("--skip-garmin", action="store_true")
+    parser.add_argument("--skip-market", action="store_true")
+    parser.add_argument("--weight", help="Weight in kg (or enc:... ciphertext)")
+    parser.add_argument("--weight-date", help="Weight date YYYY-MM-DD (default today in Asia/Taipei)")
     args = parser.parse_args()
 
     passcode = os.environ.get("DASHBOARD_PASSCODE")
@@ -547,19 +685,38 @@ def main():
     else:
         raise SystemExit("ERROR: Neither --seed nor docs/data.enc.json exists.")
 
+    raw_weight = args.weight if args.weight is not None else os.environ.get("INPUT_WEIGHT_KG")
+    raw_date = args.weight_date if args.weight_date is not None else os.environ.get("INPUT_WEIGHT_DATE")
+    weight_entry = parse_weight_input(raw_weight, raw_date, passcode, now_tw)
+    if weight_entry is not None:
+        upsert_weight(payload, weight_entry[0], weight_entry[1])
+
+    skip_market_env = (os.environ.get("SKIP_MARKET") or "").strip().lower() in ("1", "true", "yes")
+    skip_market = args.skip_market or skip_market_env
+    weight_only = bool(weight_entry is not None and skip_market)
+
     garmin_ok = False
+    garmin_weight_ok: bool | None = None
     if not args.skip_garmin:
         try:
-            garmin_ok = sync_garmin(payload, now_tw)
+            garmin_ok, garmin_weight_ok = sync_garmin(
+                payload,
+                now_tw,
+                weight_entry=weight_entry,
+                weight_only=weight_only,
+            )
         except Exception as exc:
+            if weight_entry is not None:
+                garmin_weight_ok = False
             print(f"[warn] Garmin sync failed (kept cached history): {type(exc).__name__}: {exc}")
 
     market_ok = False
-    try:
-        payload["market"] = sync_market(now_tw, payload.get("market"))
-        market_ok = True
-    except Exception as exc:
-        print(f"[warn] Market sync failed (kept cached market): {type(exc).__name__}: {exc}")
+    if not skip_market:
+        try:
+            payload["market"] = sync_market(now_tw, payload.get("market"))
+            market_ok = True
+        except Exception as exc:
+            print(f"[warn] Market sync failed (kept cached market): {type(exc).__name__}: {exc}")
 
     payload["generatedAt"] = now_tw.strftime("%Y-%m-%d %H:%M (UTC+8)")
 
@@ -567,18 +724,19 @@ def main():
     enc_blob = encrypt_payload(payload, passcode)
     ENC_FILE.write_text(json.dumps(enc_blob, separators=(",", ":")), encoding="utf-8")
 
-    # Non-sensitive public sync metadata only
+    # Non-sensitive public sync metadata only (never expose weight value)
+    meta = {
+        "updatedAt": payload["generatedAt"],
+        "date": now_tw.date().isoformat(),
+        "garminOk": garmin_ok,
+        "marketOk": market_ok,
+    }
+    if weight_entry is not None:
+        meta["weightUpdatedDate"] = weight_entry[0]
+        meta["garminWeightOk"] = bool(garmin_weight_ok)
+
     META_FILE.write_text(
-        json.dumps(
-            {
-                "updatedAt": payload["generatedAt"],
-                "date": now_tw.date().isoformat(),
-                "garminOk": garmin_ok,
-                "marketOk": market_ok,
-            },
-            ensure_ascii=False,
-            indent=2,
-        ),
+        json.dumps(meta, ensure_ascii=False, indent=2),
         encoding="utf-8",
     )
 
@@ -586,8 +744,13 @@ def main():
     inst = tw.get("institutional") or {}
     sp = ((payload.get("market") or {}).get("stocks") or {}).get("SPCX") or {}
     nv = ((payload.get("market") or {}).get("stocks") or {}).get("NVDA") or {}
+    w_tag = (
+        f" | Weight=SAVED(Garmin={'OK' if garmin_weight_ok else 'PENDING'})"
+        if weight_entry is not None
+        else ""
+    )
     print(
-        f"Encrypted sync complete ({payload['generatedAt']}) | Garmin={'OK' if garmin_ok else 'CACHED'} | "
+        f"Encrypted sync complete ({payload['generatedAt']}) | Garmin={'OK' if garmin_ok else 'CACHED'}{w_tag} | "
         f"TWII={tw.get('price')} | Inst({inst.get('date')}): F={inst.get('foreign')} D={inst.get('dealerTotal')} T={inst.get('trust')} | "
         f"SPCX=${sp.get('price')} | NVDA=${nv.get('price')}"
     )

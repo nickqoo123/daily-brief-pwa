@@ -105,6 +105,7 @@
         <div id="greeting-date" class="text-xs text-[var(--muted-foreground)]">2026 年 12 月 15 日 · 週二</div>
         <div class="flex flex-wrap items-center gap-2 mt-0.5">
           <h1 class="text-xl sm:text-2xl font-semibold tracking-tight">每日訓練與投資簡報</h1>
+          <button type="button" data-open-weight title="輸入今日體重並同步" class="px-2.5 py-0.5 rounded-full text-xs font-medium border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] hover:border-[var(--primary)] cursor-pointer transition">＋ 記體重</button>
           <button id="btn-refresh" title="重新抓取最新同步資料" class="px-2 py-0.5 rounded-full text-xs border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">↻ 更新</button>
           <button id="btn-lock" title="鎖定並清除本機記憶密碼" class="px-2 py-0.5 rounded-full text-xs border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">鎖定</button>
         </div>
@@ -173,7 +174,10 @@
       </section>
 
       <div class="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-[var(--muted-foreground)]">
-        <span>蛋白質目標 <strong class="text-[var(--foreground)] font-medium">140 g</strong> · 體重基準 <strong class="text-[var(--foreground)] font-medium">79.1 kg</strong></span>
+        <div class="flex flex-wrap items-center gap-2">
+          <span>蛋白質目標 <strong class="text-[var(--foreground)] font-medium">140 g</strong> · 體重 <strong id="today-weight-val" class="text-[var(--foreground)] font-medium font-mono tabular-nums">79.1 kg</strong><span id="today-weight-delta"></span></span>
+          <button type="button" data-open-weight class="px-2 py-0.5 rounded-full text-xs border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] hover:border-[var(--primary)] cursor-pointer transition">記體重</button>
+        </div>
         <span id="sync-stamp"></span>
       </div>
     </main>
@@ -223,6 +227,17 @@
           <button class="seg-btn px-3 py-1 rounded-full text-xs font-medium cursor-pointer" data-range="90" aria-selected="false">90 天</button>
         </div>
       </div>
+
+      <section class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-semibold">體重變化趨勢</h3>
+            <p id="trend-weight-summary" class="text-xs text-[var(--muted-foreground)] mt-0.5"></p>
+          </div>
+          <button type="button" data-open-weight class="px-3 py-1 rounded-full text-xs font-medium border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] hover:border-[var(--primary)] cursor-pointer transition">＋ 記體重</button>
+        </div>
+        <div id="chart-weight" class="w-full overflow-x-auto"></div>
+      </section>
 
       <section class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 space-y-4">
         <div class="flex flex-wrap items-baseline justify-between gap-2">
@@ -284,6 +299,71 @@
   <!-- Soft Tooltip -->
   <div id="tip" class="tip fixed z-50 hidden px-3 py-2 rounded-xl text-xs bg-[var(--card)] border border-[var(--border)] shadow-lg"></div>
 
+  <!-- Weight Input & Garmin/GitHub Sync Modal -->
+  <div id="weight-modal" class="fixed inset-0 z-50 hidden bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="weight-modal-title">
+    <div class="w-full sm:max-w-md bg-[var(--card)] border border-[var(--border)] rounded-t-2xl sm:rounded-2xl p-5 space-y-4 shadow-xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 id="weight-modal-title" class="text-base font-semibold">記錄體重</h3>
+          <p class="text-xs text-[var(--muted-foreground)] mt-0.5">輸入 kg，自動加密備份並同步至 Garmin Connect</p>
+        </div>
+        <button id="btn-close-weight" type="button" aria-label="關閉" class="w-8 h-8 rounded-full flex items-center justify-center text-sm border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">✕</button>
+      </div>
+
+      <form id="weight-form" class="space-y-3">
+        <div class="grid grid-cols-5 gap-2.5">
+          <label class="col-span-3 block space-y-1">
+            <span class="text-xs text-[var(--muted-foreground)]">體重 (kg)</span>
+            <div class="relative">
+              <input id="weight-kg-input" type="number" inputmode="decimal" step="0.1" min="20" max="300" placeholder="79.1" required
+                class="w-full pl-3.5 pr-10 py-2.5 rounded-xl text-base font-mono font-semibold bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]" />
+              <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[var(--muted-foreground)] font-mono">kg</span>
+            </div>
+          </label>
+          <label class="col-span-2 block space-y-1">
+            <span class="text-xs text-[var(--muted-foreground)]">日期</span>
+            <input id="weight-date-input" type="date" required
+              class="w-full px-2.5 py-2.5 rounded-xl text-xs font-mono bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]" />
+          </label>
+        </div>
+
+        <button id="weight-submit-btn" type="submit" class="w-full py-2.5 rounded-xl text-sm font-medium cursor-pointer transition"
+          style="background:var(--primary);color:var(--primary-foreground)">儲存並同步</button>
+        <p id="weight-status" class="hidden text-xs leading-relaxed rounded-xl px-3 py-2 bg-[var(--background)] border border-[var(--border)]"></p>
+      </form>
+
+      <div id="weight-recent-wrap" class="space-y-2 pt-2 border-t border-[var(--border)]/70">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium text-[var(--muted-foreground)]">近期體重紀錄</span>
+          <span id="weight-recent-count" class="text-xs text-[var(--muted-foreground)]"></span>
+        </div>
+        <div id="weight-recent-list" class="divide-y divide-[var(--border)]/50 text-xs"></div>
+      </div>
+
+      <details id="gh-sync-details" class="pt-2 border-t border-[var(--border)]/70">
+        <summary id="gh-sync-summary" class="text-xs cursor-pointer select-none flex items-center justify-between text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
+          <span id="gh-sync-badge" class="inline-flex items-center gap-1.5"></span>
+          <span>設定</span>
+        </summary>
+        <div class="mt-3 space-y-2.5 text-xs text-[var(--muted-foreground)] leading-relaxed">
+          <p>體重會先以解鎖密碼 <strong class="text-[var(--foreground)]">AES-256 加密</strong> 後才送往 GitHub Actions 寫入倉庫並同步至 Garmin Connect。只需首次在此手機貼上僅限本倉庫的 Fine-grained Token：</p>
+          <ol class="list-decimal pl-4 space-y-1">
+            <li>開啟 <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener" class="underline text-[var(--foreground)]">GitHub 建立 Fine-grained Token</a></li>
+            <li>Repository access 選 <strong class="text-[var(--foreground)]">Only select repositories → daily-brief-pwa</strong></li>
+            <li>Repository permissions 選 <strong class="text-[var(--foreground)]">Actions → Read and write</strong>，產生後貼到下方</li>
+          </ol>
+          <div class="flex gap-2">
+            <input id="gh-pat-input" type="password" autocomplete="off" placeholder="貼上 github_pat_..."
+              class="flex-1 min-w-0 px-3 py-2 rounded-xl text-xs font-mono bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]" />
+            <button id="btn-save-pat" type="button" class="px-3 py-2 rounded-xl text-xs font-medium cursor-pointer shrink-0"
+              style="background:var(--primary);color:var(--primary-foreground)">儲存</button>
+            <button id="btn-clear-pat" type="button" class="px-2.5 py-2 rounded-xl text-xs border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer shrink-0">清除</button>
+          </div>
+          <p class="text-[11px]">Token 僅存於這支手機本機；若暫不設定 Token，仍可本機記體重，或改點 <a href="https://github.com/nickqoo123/daily-brief-pwa/actions/workflows/sync.yml" target="_blank" rel="noopener" class="underline text-[var(--foreground)]">GitHub Actions 手動輸入</a>。</p>
+        </div>
+      </details>
+    </div>
+  </div>
   
   </div>
   <script>
@@ -622,6 +702,7 @@
       $$('[data-feel]').forEach(b => b.setAttribute('aria-pressed', Number(b.dataset.feel) === state.feel));
       $$('[data-lower]').forEach(b => b.setAttribute('aria-pressed', b.dataset.lower === state.lower));
       $('#sync-stamp').textContent = `同步：${DATA.generatedAt.slice(5, 16)}`;
+      renderTodayWeight();
     }
 
     // ==================== TAB 2: INVEST ====================
@@ -1075,9 +1156,100 @@
       });
     }
 
+    function renderWeightTrend(containerId, items) {
+      const el = $(containerId);
+      if (!items.length) {
+        el.innerHTML = `<div class="py-8 text-center text-xs text-[var(--muted-foreground)]">尚未記錄體重，點右上角「＋ 記體重」開始追蹤變化</div>`;
+        return;
+      }
+      const W = 620, H = 180, pL = 42, pR = 16, pT = 16, pB = 26;
+      const cw = W - pL - pR, ch = H - pT - pB, n = items.length;
+      const vals = items.map(d => d.kg);
+      let minV = Math.min(...vals), maxV = Math.max(...vals);
+      const pad = Math.max(0.8, (maxV - minV) * 0.25);
+      minV = Math.floor((minV - pad) * 2) / 2;
+      maxV = Math.ceil((maxV + pad) * 2) / 2;
+      if (maxV <= minV) { minV -= 1; maxV += 1; }
+
+      const x = i => pL + (n <= 1 ? cw / 2 : (i / (n - 1)) * cw);
+      const y = v => pT + ch - ((v - minV) / (maxV - minV)) * ch;
+
+      let line = '', area = '';
+      items.forEach((d, i) => {
+        const px = x(i).toFixed(1), py = y(d.kg).toFixed(1);
+        line += `${i === 0 ? 'M' : 'L'}${px},${py} `;
+        if (i === 0) area = `M${px},${pT + ch} L${px},${py} `;
+        else area += `L${px},${py} `;
+      });
+      if (n >= 2) area += `L${x(n - 1).toFixed(1)},${pT + ch} Z`;
+
+      let svg = `<svg viewBox="0 0 ${W} ${H}" class="w-full h-auto min-w-[300px]">
+        <defs>
+          <linearGradient id="gWeight" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="var(--chart-4)" stop-opacity="0.26" />
+            <stop offset="100%" stop-color="var(--chart-4)" stop-opacity="0.0" />
+          </linearGradient>
+        </defs>`;
+
+      [minV, (minV + maxV) / 2, maxV].forEach(v => {
+        const yy = y(v);
+        svg += `<line x1="${pL}" y1="${yy}" x2="${W - pR}" y2="${yy}" stroke="var(--border)" stroke-dasharray="3 4" opacity="0.6" />`;
+        svg += `<text x="${pL - 6}" y="${yy + 4}" text-anchor="end">${v.toFixed(1)}</text>`;
+      });
+
+      if (n >= 2) {
+        svg += `<path d="${area}" fill="url(#gWeight)" />`;
+        svg += `<path d="${line}" fill="none" stroke="var(--chart-4)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />`;
+      }
+      items.forEach((d, i) => {
+        const px = x(i).toFixed(1), py = y(d.kg).toFixed(1);
+        svg += `<circle cx="${px}" cy="${py}" r="${n <= 20 ? 3.5 : 2.5}" fill="var(--chart-4)" stroke="var(--card)" stroke-width="1.5" />`;
+      });
+
+      const labelIdxs = n === 1 ? [0] : n === 2 ? [0, 1] : [0, Math.floor((n - 1) / 2), n - 1];
+      [...new Set(labelIdxs)].forEach(i => {
+        svg += `<text x="${x(i)}" y="${H - 6}" text-anchor="middle">${items[i].date.slice(5)}</text>`;
+      });
+
+      const sw = cw / Math.max(1, n);
+      items.forEach((d, i) => {
+        svg += `<rect class="hv" data-i="${i}" x="${(x(i) - sw / 2).toFixed(1)}" y="${pT}" width="${Math.max(12, sw).toFixed(1)}" height="${ch}" fill="transparent" />`;
+      });
+      svg += `</svg>`;
+      el.innerHTML = svg;
+      el.querySelectorAll('.hv').forEach(rc => {
+        rc.onmousemove = e => {
+          const d = items[Number(rc.dataset.i)];
+          showTip(e, `<div class="font-medium">${d.date}</div><div class="text-[var(--muted-foreground)] mt-0.5">體重 <strong>${d.kg.toFixed(1)} kg</strong>${d.pending ? ' · 本機待同步' : ''}</div>`);
+        };
+        rc.onmouseleave = hideTip;
+      });
+    }
+
     function renderTrends() {
       $$('[data-range]').forEach(b => b.setAttribute('aria-selected', Number(b.dataset.range) === state.range));
       const slice = DATA.daily.slice(-state.range);
+
+      const allW = getMergedWeights();
+      const cutoffDate = (() => {
+        const base = new Date(todayTaipeiISO() + 'T00:00:00');
+        base.setDate(base.getDate() - state.range);
+        return base.toISOString().slice(0, 10);
+      })();
+      const wSlice = allW.filter(d => d.date >= cutoffDate);
+      const wDisplay = wSlice.length ? wSlice : allW.slice(-Math.min(allW.length, 30));
+      if (!wDisplay.length) {
+        $('#trend-weight-summary').textContent = '基準 79.1 kg · 尚無歷史曲線';
+      } else if (wDisplay.length === 1) {
+        $('#trend-weight-summary').textContent = `最新 ${wDisplay[0].kg.toFixed(1)} kg（${wDisplay[0].date}）`;
+      } else {
+        const firstW = wDisplay[0].kg, lastW = wDisplay[wDisplay.length - 1].kg;
+        const diff = lastW - firstW;
+        const sign = diff > 0 ? '+' : '';
+        const mn = Math.min(...wDisplay.map(d => d.kg)), mx = Math.max(...wDisplay.map(d => d.kg));
+        $('#trend-weight-summary').textContent = `最新 ${lastW.toFixed(1)} kg（區間 ${sign}${diff.toFixed(1)} kg · 範圍 ${mn.toFixed(1)}–${mx.toFixed(1)} kg）`;
+      }
+      renderWeightTrend('#chart-weight', wDisplay);
 
       const avg = idx => {
         const v = slice.map(r => r[idx]).filter(x => x != null && x > 0);
@@ -1150,6 +1322,282 @@
       }).join('');
     }
 
+    // ==================== WEIGHT TRACKING & ENCRYPTED CLOUD/GARMIN SYNC ====================
+    const WEIGHT_LOCAL_KEY = 'daily_brief_weights_local_v1';
+    const GH_PAT_KEY = 'daily_brief_gh_pat_v1';
+    const GH_REPO = 'nickqoo123/daily-brief-pwa';
+    const GH_WORKFLOW = 'sync.yml';
+    let activePasscode = null;
+
+    function todayTaipeiISO() {
+      try {
+        const parts = new Intl.DateTimeFormat('en-CA', {
+          timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit'
+        }).formatToParts(new Date());
+        const map = Object.fromEntries(parts.map(p => [p.type, p.value]));
+        return `${map.year}-${map.month}-${map.day}`;
+      } catch (_) {
+        return new Date().toISOString().slice(0, 10);
+      }
+    }
+
+    function readLocalWeights() {
+      try {
+        const obj = JSON.parse(localStorage.getItem(WEIGHT_LOCAL_KEY) || '{}');
+        return obj && typeof obj === 'object' ? obj : {};
+      } catch (_) {
+        return {};
+      }
+    }
+
+    function writeLocalWeights(map) {
+      try { localStorage.setItem(WEIGHT_LOCAL_KEY, JSON.stringify(map)); } catch (_) {}
+    }
+
+    function readGhPat() {
+      try { return (localStorage.getItem(GH_PAT_KEY) || '').trim(); } catch (_) { return ''; }
+    }
+
+    function getMergedWeights() {
+      const cloudMap = {};
+      ((DATA && DATA.weights) || []).forEach(item => {
+        if (Array.isArray(item) && item.length >= 2 && item[0] && item[1] != null) {
+          cloudMap[String(item[0]).slice(0, 10)] = Number(item[1]);
+        }
+      });
+      const localMap = readLocalWeights();
+      let cleaned = false;
+      const merged = {};
+      Object.entries(cloudMap).forEach(([d, kg]) => {
+        if (Number.isFinite(kg)) merged[d] = { date: d, kg, pending: false };
+      });
+      Object.entries(localMap).forEach(([d, rawKg]) => {
+        const kg = Number(rawKg);
+        if (!Number.isFinite(kg)) return;
+        if (cloudMap[d] != null && Math.abs(cloudMap[d] - kg) < 0.01) {
+          delete localMap[d];
+          cleaned = true;
+        } else {
+          merged[d] = { date: d, kg, pending: true };
+        }
+      });
+      if (cleaned) writeLocalWeights(localMap);
+      return Object.values(merged).sort((a, b) => a.date.localeCompare(b.date));
+    }
+
+    function renderTodayWeight() {
+      const valEl = $('#today-weight-val');
+      const deltaEl = $('#today-weight-delta');
+      if (!valEl || !deltaEl) return;
+      const list = getMergedWeights();
+      if (!list.length) {
+        const fallback = (DATA && DATA.today && DATA.today.weightKg) || 79.1;
+        valEl.textContent = `${Number(fallback).toFixed(1)} kg`;
+        deltaEl.textContent = '';
+        return;
+      }
+      const latest = list[list.length - 1];
+      valEl.textContent = `${latest.kg.toFixed(1)} kg`;
+      if (list.length >= 2) {
+        const diff = latest.kg - list[list.length - 2].kg;
+        if (Math.abs(diff) >= 0.05) {
+          const sign = diff > 0 ? '+' : '';
+          deltaEl.textContent = ` (${sign}${diff.toFixed(1)})`;
+        } else {
+          deltaEl.textContent = '';
+        }
+      } else {
+        deltaEl.textContent = '';
+      }
+    }
+
+    function setWeightStatus(msg, tone = 'neutral') {
+      const el = $('#weight-status');
+      if (!el) return;
+      if (!msg) {
+        el.classList.add('hidden');
+        el.textContent = '';
+        return;
+      }
+      el.classList.remove('hidden');
+      el.textContent = msg;
+      el.style.color = tone === 'ok' ? 'var(--success)' : tone === 'err' ? 'var(--error)' : 'var(--muted-foreground)';
+    }
+
+    function updateGhSyncBadge() {
+      const badge = $('#gh-sync-badge');
+      const input = $('#gh-pat-input');
+      if (!badge) return;
+      const hasPat = !!readGhPat();
+      badge.innerHTML = hasPat
+        ? `<span class="w-2 h-2 rounded-full" style="background:var(--success)"></span><span class="text-[var(--foreground)]">雲端＋Garmin 自動同步已啟用</span>`
+        : `<span class="w-2 h-2 rounded-full" style="background:var(--warning)"></span><span>尚未設定雲端＋Garmin 自動同步</span>`;
+      if (input) input.placeholder = hasPat ? '已儲存 Token（輸入新值可覆蓋）' : '貼上 github_pat_...';
+    }
+
+    function renderWeightRecent() {
+      const listEl = $('#weight-recent-list');
+      const cntEl = $('#weight-recent-count');
+      if (!listEl) return;
+      const list = getMergedWeights().slice().reverse();
+      if (cntEl) cntEl.textContent = list.length ? `共 ${list.length} 筆` : '';
+      if (!list.length) {
+        listEl.innerHTML = `<div class="py-3 text-center text-[var(--muted-foreground)]">尚無體重紀錄</div>`;
+        return;
+      }
+      listEl.innerHTML = list.slice(0, 6).map(item => `
+        <div class="py-2 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="font-mono text-[var(--muted-foreground)]">${item.date}</span>
+            <span class="px-1.5 py-0.5 rounded text-[11px] border border-[var(--border)] ${item.pending ? 'text-[var(--warning)]' : 'text-[var(--muted-foreground)]'}">${item.pending ? '本機待同步' : '已同步'}</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="font-mono font-semibold tabular-nums">${item.kg.toFixed(1)} kg</span>
+            ${item.pending ? `<button type="button" data-del-local-weight="${item.date}" class="text-[11px] text-[var(--muted-foreground)] hover:text-[var(--error)] cursor-pointer">刪除</button>` : ''}
+          </div>
+        </div>
+      `).join('');
+
+      listEl.querySelectorAll('[data-del-local-weight]').forEach(btn => {
+        btn.onclick = () => {
+          const d = btn.dataset.delLocalWeight;
+          const localMap = readLocalWeights();
+          delete localMap[d];
+          writeLocalWeights(localMap);
+          renderTodayWeight();
+          if (state.tab === 'trends') renderTrends();
+          renderWeightRecent();
+        };
+      });
+    }
+
+    function openWeightModal() {
+      const modal = $('#weight-modal');
+      if (!modal) return;
+      const list = getMergedWeights();
+      const latestKg = list.length ? list[list.length - 1].kg : ((DATA && DATA.today && DATA.today.weightKg) || 79.1);
+      $('#weight-kg-input').value = '';
+      $('#weight-kg-input').placeholder = Number(latestKg).toFixed(1);
+      $('#weight-date-input').value = todayTaipeiISO();
+      setWeightStatus('');
+      updateGhSyncBadge();
+      renderWeightRecent();
+      modal.classList.remove('hidden');
+      setTimeout(() => { try { $('#weight-kg-input').focus(); } catch (_) {} }, 50);
+    }
+
+    function closeWeightModal() {
+      const modal = $('#weight-modal');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    async function dispatchWeightToCloud(dateStr, kg) {
+      const pat = readGhPat();
+      if (!pat) return { skipped: true };
+      const pw = activePasscode || (() => { try { return localStorage.getItem(PASS_KEY); } catch (_) { return null; } })();
+      if (!pw) throw new Error('找不到解鎖密碼，請重新解鎖後再試');
+
+      const encBlob = await encryptBlob({ d: dateStr, w: kg }, pw);
+      const encParam = 'enc:' + btoa(JSON.stringify(encBlob));
+
+      const res = await fetch(`https://api.github.com/repos/${GH_REPO}/actions/workflows/${GH_WORKFLOW}/dispatches`, {
+        method: 'POST',
+        headers: {
+          'Accept': 'application/vnd.github+json',
+          'Authorization': `Bearer ${pat}`,
+          'X-GitHub-Api-Version': '2022-11-28',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          ref: 'main',
+          inputs: {
+            weight_kg: encParam,
+            weight_date: '',
+            skip_market: 'true',
+          },
+        }),
+      });
+      if (res.status === 204 || res.ok) return { ok: true };
+      if (res.status === 401 || res.status === 403) {
+        throw new Error('Token 無效或權限不足（請確認已授權 daily-brief-pwa 的 Actions: Read and write）');
+      }
+      const errTxt = await res.text().catch(() => '');
+      throw new Error(`雲端觸發失敗 (HTTP ${res.status})${errTxt ? '：' + errTxt.slice(0, 80) : ''}`);
+    }
+
+    function wireWeightEvents() {
+      $$('[data-open-weight]').forEach(btn => { btn.onclick = openWeightModal; });
+      $('#btn-close-weight').onclick = closeWeightModal;
+      $('#weight-modal').onclick = (e) => { if (e.target === $('#weight-modal')) closeWeightModal(); };
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeWeightModal(); });
+
+      $('#btn-save-pat').onclick = () => {
+        const val = ($('#gh-pat-input').value || '').trim();
+        if (!val) {
+          setWeightStatus('請先貼上 GitHub Fine-grained Token', 'err');
+          return;
+        }
+        try { localStorage.setItem(GH_PAT_KEY, val); } catch (_) {}
+        $('#gh-pat-input').value = '';
+        updateGhSyncBadge();
+        $('#gh-sync-details').open = false;
+        setWeightStatus('✓ 已儲存雲端同步 Token！現在輸入體重按「儲存並同步」就會自動寫入 GitHub 與 Garmin Connect。', 'ok');
+      };
+
+      $('#btn-clear-pat').onclick = () => {
+        try { localStorage.removeItem(GH_PAT_KEY); } catch (_) {}
+        $('#gh-pat-input').value = '';
+        updateGhSyncBadge();
+        setWeightStatus('已清除本機儲存的 Token。', 'neutral');
+      };
+
+      $('#weight-form').onsubmit = async (e) => {
+        e.preventDefault();
+        const rawKg = Number($('#weight-kg-input').value);
+        const dateStr = ($('#weight-date-input').value || todayTaipeiISO()).slice(0, 10);
+        if (!Number.isFinite(rawKg) || rawKg < 20 || rawKg > 300) {
+          setWeightStatus('請輸入合理體重（20–300 kg）', 'err');
+          return;
+        }
+        const kg = Math.round(rawKg * 100) / 100;
+        const localMap = readLocalWeights();
+        localMap[dateStr] = kg;
+        writeLocalWeights(localMap);
+
+        renderTodayWeight();
+        if (state.tab === 'trends') renderTrends();
+        renderWeightRecent();
+
+        const submitBtn = $('#weight-submit-btn');
+        submitBtn.disabled = true;
+        submitBtn.textContent = '同步中…';
+
+        try {
+          if (!readGhPat()) {
+            setWeightStatus(`✓ 已更新為 ${kg.toFixed(1)} kg（存於本機）。若要自動加密同步至 GitHub 與 Garmin Connect，請展開下方設定貼上 Token。`, 'ok');
+            $('#gh-sync-details').open = true;
+          } else {
+            setWeightStatus(`已更新本機為 ${kg.toFixed(1)} kg，正在加密送往 GitHub 與 Garmin Connect…`, 'neutral');
+            await dispatchWeightToCloud(dateStr, kg);
+            setWeightStatus(`✓ 已送出 ${kg.toFixed(1)} kg（${dateStr}）至雲端加密並同步 Garmin Connect！約 30–60 秒完成。`, 'ok');
+            $('#weight-kg-input').value = '';
+            // Auto-refresh encrypted data after workflow completes
+            [45000, 90000].forEach(delay => {
+              setTimeout(() => {
+                const pw = activePasscode || (() => { try { return localStorage.getItem(PASS_KEY); } catch (_) { return null; } })();
+                if (pw && DATA) loadAndUnlock(pw, false).catch(() => {});
+              }, delay);
+            });
+          }
+        } catch (err) {
+          setWeightStatus(`本機已記下 ${kg.toFixed(1)} kg，但雲端同步失敗：${err.message || err}`, 'err');
+        } finally {
+          submitBtn.disabled = false;
+          submitBtn.textContent = '儲存並同步';
+        }
+      };
+    }
+
     // ==================== INIT ====================
     function init() {
       $$('[data-tab]').forEach(b => b.onclick = () => {
@@ -1166,6 +1614,7 @@
       $$('[data-range]').forEach(b => b.onclick = () => { state.range = Number(b.dataset.range); renderTrends(); });
       $$('[data-filter]').forEach(b => b.onclick = () => { state.filter = b.dataset.filter; renderHistory(); });
 
+      wireWeightEvents();
       renderToday();
     }
 
@@ -1180,6 +1629,40 @@
       const out = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
       return out;
+    }
+
+    function bytesToB64(bytes) {
+      let bin = '';
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin);
+    }
+
+    async function encryptBlob(obj, passcode) {
+      const enc = new TextEncoder();
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const baseKey = await crypto.subtle.importKey('raw', enc.encode(passcode), 'PBKDF2', false, ['deriveKey']);
+      const aesKey = await crypto.subtle.deriveKey(
+        { name: 'PBKDF2', salt, iterations: 100000, hash: 'SHA-256' },
+        baseKey,
+        { name: 'AES-GCM', length: 256 },
+        false,
+        ['encrypt']
+      );
+      const ctBuf = await crypto.subtle.encrypt(
+        { name: 'AES-GCM', iv },
+        aesKey,
+        enc.encode(JSON.stringify(obj))
+      );
+      return {
+        v: 1,
+        alg: 'AES-256-GCM',
+        kdf: 'PBKDF2-SHA256',
+        iter: 100000,
+        salt: bytesToB64(salt),
+        iv: bytesToB64(iv),
+        ct: bytesToB64(new Uint8Array(ctBuf)),
+      };
     }
 
     async function decryptBlob(blob, passcode) {
@@ -1214,6 +1697,7 @@
       if (!res.ok) throw new Error('無法讀取加密資料檔');
       const blob = await res.json();
       DATA = await decryptBlob(blob, passcode);
+      activePasscode = passcode;
       if (saveOnSuccess) {
         try { localStorage.setItem(PASS_KEY, passcode); } catch (_) {}
       }
@@ -1228,6 +1712,7 @@
         if (state.tab === 'invest') renderInvest();
         if (state.tab === 'trends') renderTrends();
         if (state.tab === 'history') renderHistory();
+        if (!$('#weight-modal').classList.contains('hidden')) renderWeightRecent();
       }
     }
 
@@ -1267,7 +1752,7 @@
 
       $('#btn-refresh').onclick = async () => {
         const btn = $('#btn-refresh');
-        const savedPw = (() => { try { return localStorage.getItem(PASS_KEY); } catch (_) { return null; } })();
+        const savedPw = activePasscode || (() => { try { return localStorage.getItem(PASS_KEY); } catch (_) { return null; } })();
         if (!savedPw) return;
         btn.textContent = '更新中…';
         try {
@@ -1281,7 +1766,9 @@
 
       $('#btn-lock').onclick = () => {
         try { localStorage.removeItem(PASS_KEY); } catch (_) {}
+        activePasscode = null;
         DATA = null;
+        closeWeightModal();
         $('#passcode-input').value = '';
         $('#app-shell').classList.add('hidden');
         $('#lock-screen').classList.remove('hidden');

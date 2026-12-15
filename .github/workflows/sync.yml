@@ -7,6 +7,22 @@ on:
     - cron: "15 7 * * *"
     - cron: "30 14 * * *"
   workflow_dispatch:
+    inputs:
+      weight_kg:
+        description: "體重 (kg)，例如 78.5（留空則僅執行日常同步）"
+        required: false
+        default: ""
+        type: string
+      weight_date:
+        description: "日期 (YYYY-MM-DD)，留空預設今天（台灣時間）"
+        required: false
+        default: ""
+        type: string
+      skip_market:
+        description: "僅快速同步體重（跳過市場資料）"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -37,6 +53,9 @@ jobs:
           GARMIN_EMAIL: ${{ secrets.GARMIN_EMAIL }}
           GARMIN_PASSWORD: ${{ secrets.GARMIN_PASSWORD }}
           GARMIN_TOKENSTORE_B64: ${{ secrets.GARMIN_TOKENSTORE_B64 }}
+          INPUT_WEIGHT_KG: ${{ inputs.weight_kg }}
+          INPUT_WEIGHT_DATE: ${{ inputs.weight_date }}
+          SKIP_MARKET: ${{ inputs.skip_market }}
         run: python3 scripts/sync.py
 
       - name: Commit updated encrypted data
