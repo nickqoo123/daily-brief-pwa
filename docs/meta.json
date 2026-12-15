@@ -1,6 +1,8 @@
 {
-  "updatedAt": "2026-12-15 15:44 (UTC+8)",
+  "updatedAt": "2026-12-15 17:44 (UTC+8)",
   "date": "2026-12-15",
-  "garminOk": false,
-  "marketOk": true
+  "garminOk": true,
+  "marketOk": false,
+  "weightUpdatedDate": "2026-12-15",
+  "garminWeightOk": true
 }
