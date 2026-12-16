@@ -1060,7 +1060,7 @@
         ? 'var(--warning)'
         : 'var(--success)';
       $('#rings-grid').innerHTML =
-        ringSVG(t.sleepScore, sleepColor, '睡眠品質', t.sleepScore ?? '—', t.sleepMin ? `${Math.floor(t.sleepMin/60)}h ${t.sleepMin%60}m` : '—') +
+        ringSVG(t.sleepScore, sleepColor, '睡眠品質', t.sleepScore ?? '—', t.sleepSynced === false ? '待手錶同步今日睡眠' : (t.sleepMin ? `${Math.floor(t.sleepMin/60)}h ${t.sleepMin%60}m` : '—')) +
         ringSVG(t.bbHigh, bbColor, '體力電量', `${t.bbHigh ?? '—'}`, `HRV ${t.hrv ?? '—'} · ${hrvLabel}`) +
         ringSVG(t.trScore, trColor, '訓練準備度', t.trScore ?? '—', recSub);
 
@@ -2121,9 +2121,17 @@
       const encBlob = await encryptBlob({ d: dateStr, w: kg }, pw);
       const encParam = 'enc:' + btoa(JSON.stringify(encBlob));
 
-      // If today's full Garmin + Market sync hasn't happened yet, do a full sync automatically!
+      // If today's full Garmin + Market sync (or today's sleep) hasn't landed yet, do a full sync automatically!
       const todayStr = todayTaipeiISO();
-      const needsFullSync = !DATA || !DATA.today || DATA.today.date !== todayStr || (lastMetaObj && lastMetaObj.marketOk === false);
+      const twHour = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Taipei', hour: '2-digit', hour12: false }).format(new Date()));
+      const needsFullSync = (
+        !DATA
+        || !DATA.today
+        || DATA.today.date !== todayStr
+        || DATA.today.sleepSynced === false
+        || (DATA.today.bbHigh != null && DATA.today.bbHigh < 45 && twHour < 11)
+        || (lastMetaObj && lastMetaObj.marketOk === false)
+      );
 
       await triggerWorkflowDispatch({
         weight_kg: encParam,

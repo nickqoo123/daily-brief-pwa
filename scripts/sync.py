@@ -331,6 +331,18 @@ def sync_garmin(
             print(f"[warn] Strength progression sync failed (kept cached workouts): {type(exc).__name__}: {exc}")
 
         latest_row = payload["daily"][-1]
+        has_today_sleep = (
+            latest_row[0] == e_str
+            and (latest_row[5] is not None or (latest_row[6] is not None and latest_row[6] > 0))
+        )
+        # Guard against early-morning pre-wakeup syncs where Garmin has not yet uploaded
+        # today's sleep and still reports midnight residual Body Battery (e.g., 15-25).
+        pre_wakeup_bb = (
+            not has_today_sleep
+            and now_tw.hour < 11
+            and latest_row[11] is not None
+            and latest_row[11] < 45
+        )
         t_tr = sorted(tr_by_d.get(e_str, []), key=lambda z: z.get("timestampLocal") or "")
         t_tr_0 = t_tr[0] if t_tr else {}
         ts_raw = api.get_training_status(e_str) or {}
@@ -342,6 +354,7 @@ def sync_garmin(
 
         payload["today"].update({
             "date": latest_row[0],
+            "sleepSynced": bool(has_today_sleep),
             "sleepScore": latest_row[5] or payload["today"].get("sleepScore"),
             "sleepMin": latest_row[6] or payload["today"].get("sleepMin"),
             "deepMin": latest_row[7] or payload["today"].get("deepMin"),
@@ -349,8 +362,16 @@ def sync_garmin(
             "hrv": latest_row[3] or payload["today"].get("hrv"),
             "hrvStatus": latest_row[4] or payload["today"].get("hrvStatus"),
             "rhr": latest_row[2] or payload["today"].get("rhr"),
-            "bbLow": latest_row[10] if latest_row[10] is not None else payload["today"].get("bbLow"),
-            "bbHigh": latest_row[11] if latest_row[11] is not None else payload["today"].get("bbHigh"),
+            "bbLow": (
+                payload["today"].get("bbLow")
+                if pre_wakeup_bb
+                else (latest_row[10] if latest_row[10] is not None else payload["today"].get("bbLow"))
+            ),
+            "bbHigh": (
+                payload["today"].get("bbHigh")
+                if pre_wakeup_bb
+                else (latest_row[11] if latest_row[11] is not None else payload["today"].get("bbHigh"))
+            ),
             "stress": latest_row[12] if latest_row[12] is not None else payload["today"].get("stress"),
             "trScore": t_tr_0.get("score", payload["today"].get("trScore")),
             "trLevel": t_tr_0.get("level", payload["today"].get("trLevel")),
@@ -745,7 +766,12 @@ def main():
 
     skip_market_env = (os.environ.get("SKIP_MARKET") or "").strip().lower() in ("1", "true", "yes")
     skip_market = args.skip_market or skip_market_env
-    weight_only = bool(weight_entry is not None and skip_market)
+    today_obj = payload.get("today") or {}
+    today_sleep_missing = (
+        today_obj.get("date") != now_tw.date().isoformat()
+        or today_obj.get("sleepSynced") is False
+    )
+    weight_only = bool(weight_entry is not None and skip_market and not today_sleep_missing)
 
     garmin_ok = False
     garmin_weight_ok: bool | None = None
