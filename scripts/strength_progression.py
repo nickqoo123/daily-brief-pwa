@@ -407,10 +407,35 @@ def _apply_weights_to_template(
     return updated
 
 
+def _upsert_exercise_history(st: dict[str, Any], ex_id: str, date_str: str, sets_pairs: list[list[float]]) -> None:
+    if not date_str or not sets_pairs:
+        return
+    best_e1rm = 0.0
+    best_w = 0.0
+    best_r = 0
+    for item in sets_pairs:
+        if not isinstance(item, (list, tuple)) or len(item) < 2:
+            continue
+        w = float(item[0] or 0)
+        r = int(item[1] or 0)
+        if r <= 0:
+            continue
+        e1rm = round(w * (1.0 + r / 30.0), 1) if w > 0 else 0.0
+        if (e1rm, w, r) > (best_e1rm, best_w, best_r):
+            best_e1rm, best_w, best_r = e1rm, round(w, 2), r
+    if best_r <= 0:
+        return
+    hist_map = st.setdefault("history", {})
+    rows = {str(x[0])[:10]: x for x in (hist_map.get(ex_id) or []) if isinstance(x, list) and len(x) >= 4}
+    rows[date_str[:10]] = [date_str[:10], best_w, best_r, best_e1rm]
+    hist_map[ex_id] = [rows[k] for k in sorted(rows.keys())][-60:]
+
+
 def ensure_strength_state(payload: dict[str, Any]) -> dict[str, Any]:
     st = payload.setdefault("strength", {})
     st.setdefault("processedActivityIds", [])
     st.setdefault("progressionLog", [])
+    st.setdefault("history", {})
     workouts_state = st.setdefault("workouts", {})
 
     for w_key, cfg in STRENGTH_PROGRAM.items():
@@ -421,6 +446,9 @@ def ensure_strength_state(payload: dict[str, Any]) -> dict[str, Any]:
         merged_exs = []
         for spec in cfg["exercises"]:
             prev = existing_ex.get(spec["id"], {})
+            ls = prev.get("lastSession")
+            if ls and ls.get("date") and ls.get("sets") and not st["history"].get(spec["id"]):
+                _upsert_exercise_history(st, spec["id"], ls["date"], ls["sets"])
             merged_exs.append({
                 "id": spec["id"],
                 "name": spec["name"],
@@ -431,7 +459,7 @@ def ensure_strength_state(payload: dict[str, Any]) -> dict[str, Any]:
                 "prefix": spec["prefix"],
                 "note": spec["note"],
                 "weight": round(float(prev.get("weight", spec["defaultWeight"])), 2),
-                "lastSession": prev.get("lastSession"),
+                "lastSession": ls,
                 "autoUpgraded": prev.get("autoUpgraded"),
             })
         w_state["exercises"] = merged_exs
@@ -568,6 +596,7 @@ def sync_strength_progression(api: Any, payload: dict[str, Any], latest_acts: li
             target_w = float(ex_state["weight"])
             ev = evaluate_exercise_progression(spec, target_w, ex_sets, session_date, aid)
             ex_state["lastSession"] = ev["lastSession"]
+            _upsert_exercise_history(st, spec["id"], session_date, ev["lastSession"]["sets"])
 
             if ev["hitFull"]:
                 ex_state["weight"] = ev["newWeight"]

@@ -164,9 +164,33 @@
         </div>
       </section>
 
+      <!-- Compact Daily Protein 140g Tracker (Auto-resets daily in Asia/Taipei) -->
+      <section id="protein-card" class="bg-[var(--card)] border border-[var(--border)] rounded-2xl px-4 py-3.5 space-y-2.5">
+        <div class="flex items-center justify-between gap-2 text-xs">
+          <div class="flex items-center gap-2">
+            <span class="font-semibold">今日蛋白質</span>
+            <span id="protein-val" class="font-mono font-semibold tabular-nums">0 / 140 g</span>
+            <span id="protein-badge" class="hidden px-2 py-0.5 rounded-full text-[11px] font-medium" style="background:color-mix(in srgb, var(--success) 16%, transparent);color:var(--success)">✓ 達標</span>
+          </div>
+          <button id="btn-protein-reset" type="button" class="text-[11px] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">歸零</button>
+        </div>
+        <div class="h-2 rounded-full bg-[var(--background)] border border-[var(--border)] overflow-hidden">
+          <div id="protein-bar" class="h-full rounded-full transition-all duration-300" style="width:0%;background:var(--primary)"></div>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-1.5">
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" data-add-protein="20" class="px-2.5 py-1 rounded-full text-xs font-mono border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] cursor-pointer transition">+20g 蛋/豆漿</button>
+            <button type="button" data-add-protein="25" class="px-2.5 py-1 rounded-full text-xs font-mono border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] cursor-pointer transition">+25g 乳清</button>
+            <button type="button" data-add-protein="35" class="px-2.5 py-1 rounded-full text-xs font-mono border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] cursor-pointer transition">+35g 主餐</button>
+            <button type="button" data-add-protein="-10" class="px-2 py-1 rounded-full text-xs font-mono border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer transition">−10g</button>
+          </div>
+          <span id="protein-rem" class="text-[11px] text-[var(--muted-foreground)] font-mono">還差 140 g</span>
+        </div>
+      </section>
+
       <div class="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-[var(--muted-foreground)]">
         <div class="flex flex-wrap items-center gap-2">
-          <span>蛋白質目標 <strong class="text-[var(--foreground)] font-medium">140 g</strong> · 體重 <strong id="today-weight-val" class="text-[var(--foreground)] font-medium font-mono tabular-nums">79.1 kg</strong><span id="today-weight-delta"></span></span>
+          <span>體重 <strong id="today-weight-val" class="text-[var(--foreground)] font-medium font-mono tabular-nums">79.1 kg</strong><span id="today-weight-delta"></span></span>
           <button type="button" data-open-weight class="px-2 py-0.5 rounded-full text-xs border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] hover:border-[var(--primary)] cursor-pointer transition">記體重</button>
         </div>
         <span id="sync-stamp"></span>
@@ -270,6 +294,23 @@
     <!-- ==================== TAB 4: HISTORY ==================== -->
     <main id="view-history" class="hidden space-y-5">
       <section id="milestones-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></section>
+
+      <!-- Big 4 Lifts Strength Growth Tracker -->
+      <section id="strength-growth-card" class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-semibold">四大主項力量成長</h3>
+            <p id="strength-growth-summary" class="text-xs text-[var(--muted-foreground)] mt-0.5"></p>
+          </div>
+          <div class="inline-flex flex-wrap gap-1.5">
+            <button type="button" class="feel-btn px-2.5 py-1 rounded-full text-xs border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-lift="barbell_back_squat" aria-pressed="false">槓鈴深蹲</button>
+            <button type="button" class="feel-btn px-2.5 py-1 rounded-full text-xs border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-lift="smith_rdl" aria-pressed="false">史密斯 RDL</button>
+            <button type="button" class="feel-btn px-2.5 py-1 rounded-full text-xs border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-lift="incline_db_bench" aria-pressed="true">上斜啞鈴臥推</button>
+            <button type="button" class="feel-btn px-2.5 py-1 rounded-full text-xs border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-lift="machine_chest_press" aria-pressed="false">器械胸推</button>
+          </div>
+        </div>
+        <div id="chart-strength" class="w-full overflow-x-auto"></div>
+      </section>
 
       <section class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -486,6 +527,7 @@
       userPickedLower: false,
       range: 30,
       filter: 'all',
+      lift: 'incline_db_bench',
       fills: loadFills(),
     };
 
@@ -1052,6 +1094,7 @@
       $$('[data-lower]').forEach(b => b.setAttribute('aria-pressed', b.dataset.lower === state.lower));
       $('#sync-stamp').textContent = `同步：${DATA.generatedAt.slice(5, 16)}`;
       renderTodayWeight();
+      renderProtein();
     }
 
     // ==================== TAB 2: INVEST ====================
@@ -1652,13 +1695,144 @@
     }
 
     // ==================== TAB 4: HISTORY ====================
+    function fmtDurSec(sec) {
+      if (!sec || !Number.isFinite(Number(sec))) return null;
+      const total = Math.round(Number(sec));
+      const h = Math.floor(total / 3600);
+      const m = Math.floor((total % 3600) / 60);
+      const s = total % 60;
+      return h > 0
+        ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+        : `${m}:${String(s).padStart(2, '0')}`;
+    }
+
+    const BIG4_LIFTS = {
+      barbell_back_squat: { workout: 'lower1', name: '槓鈴深蹲' },
+      smith_rdl: { workout: 'lower2', name: '史密斯 RDL' },
+      incline_db_bench: { workout: 'upper1', name: '上斜啞鈴臥推' },
+      machine_chest_press: { workout: 'upper2', name: '器械胸推' },
+    };
+
+    function renderStrengthGrowth() {
+      $$('[data-lift]').forEach(btn => btn.setAttribute('aria-pressed', btn.dataset.lift === state.lift));
+      const meta = BIG4_LIFTS[state.lift] || BIG4_LIFTS.incline_db_bench;
+      const st = (DATA && DATA.strength) || {};
+      const wk = st.workouts && st.workouts[meta.workout];
+      const exObj = wk && (wk.exercises || []).find(e => e.id === state.lift);
+      const targetKg = exObj ? Number(exObj.weight) : null;
+      const rawHist = (st.history && st.history[state.lift]) || [];
+      const items = rawHist
+        .filter(r => Array.isArray(r) && r.length >= 4 && r[0] && r[1] != null)
+        .map(r => ({ date: String(r[0]).slice(0, 10), kg: Number(r[1]), reps: Number(r[2]), e1rm: Number(r[3]) }));
+
+      const sumEl = $('#strength-growth-summary');
+      const chartEl = $('#chart-strength');
+      if (!items.length) {
+        sumEl.textContent = targetKg != null
+          ? `目前 Garmin 目標重量 ${fmtKgClean(targetKg)} kg · 完成該課表後將自動開始累積成長曲線`
+          : '完成重訓課表並同步後，將自動繪製力量成長曲線';
+        chartEl.innerHTML = `<div class="py-7 text-center text-xs text-[var(--muted-foreground)]">尚未累積「${meta.name}」的 Garmin 實做紀錄，下次練完同步後會自動繪出重量與估算 1RM 成長線</div>`;
+        return;
+      }
+
+      const first = items[0];
+      const latest = items[items.length - 1];
+      const diffW = latest.kg - first.kg;
+      const diff1rm = latest.e1rm - first.e1rm;
+      const deltaTxt = items.length >= 2
+        ? ` · 成長 ${diffW >= 0 ? '+' : ''}${fmtKgClean(diffW)} kg（e1RM ${diff1rm >= 0 ? '+' : ''}${diff1rm.toFixed(1)} kg）`
+        : '';
+      sumEl.textContent = `目標 ${targetKg != null ? fmtKgClean(targetKg) : fmtKgClean(latest.kg)} kg · 最近最佳 ${fmtKgClean(latest.kg)} kg × ${latest.reps}（估算 1RM ${latest.e1rm.toFixed(1)} kg）${deltaTxt}`;
+
+      const W = 620, H = 180, pL = 44, pR = 16, pT = 16, pB = 26;
+      const cw = W - pL - pR, ch = H - pT - pB, n = items.length;
+      const allVals = items.flatMap(d => [d.kg, d.e1rm]);
+      let minV = Math.min(...allVals), maxV = Math.max(...allVals);
+      const pad = Math.max(4, (maxV - minV) * 0.25);
+      minV = Math.max(0, Math.floor((minV - pad) / 2.5) * 2.5);
+      maxV = Math.ceil((maxV + pad) / 2.5) * 2.5;
+      if (maxV <= minV) { maxV = minV + 10; }
+
+      const x = i => pL + (n <= 1 ? cw / 2 : (i / (n - 1)) * cw);
+      const y = v => pT + ch - ((v - minV) / (maxV - minV)) * ch;
+
+      let lineW = '', areaW = '', line1 = '';
+      items.forEach((d, i) => {
+        const px = x(i).toFixed(1);
+        const pyW = y(d.kg).toFixed(1);
+        const py1 = y(d.e1rm).toFixed(1);
+        lineW += `${i === 0 ? 'M' : 'L'}${px},${pyW} `;
+        line1 += `${i === 0 ? 'M' : 'L'}${px},${py1} `;
+        if (i === 0) areaW = `M${px},${pT + ch} L${px},${pyW} `;
+        else areaW += `L${px},${pyW} `;
+      });
+      if (n >= 2) areaW += `L${x(n - 1).toFixed(1)},${pT + ch} Z`;
+
+      let svg = `<svg viewBox="0 0 ${W} ${H}" class="w-full h-auto min-w-[300px]">
+        <defs>
+          <linearGradient id="gLift" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="var(--chart-5)" stop-opacity="0.25" />
+            <stop offset="100%" stop-color="var(--chart-5)" stop-opacity="0.0" />
+          </linearGradient>
+        </defs>`;
+
+      [minV, (minV + maxV) / 2, maxV].forEach(v => {
+        const yy = y(v);
+        svg += `<line x1="${pL}" y1="${yy}" x2="${W - pR}" y2="${yy}" stroke="var(--border)" stroke-dasharray="3 4" opacity="0.6" />`;
+        svg += `<text x="${pL - 6}" y="${yy + 4}" text-anchor="end">${v.toFixed(0)}</text>`;
+      });
+
+      if (n >= 2) {
+        svg += `<path d="${areaW}" fill="url(#gLift)" />`;
+        svg += `<path d="${line1}" fill="none" stroke="var(--chart-3)" stroke-width="1.8" stroke-dasharray="4 3" stroke-linecap="round" opacity="0.85" />`;
+        svg += `<path d="${lineW}" fill="none" stroke="var(--chart-5)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />`;
+      }
+      items.forEach((d, i) => {
+        const px = x(i).toFixed(1);
+        svg += `<circle cx="${px}" cy="${y(d.e1rm).toFixed(1)}" r="3" fill="var(--chart-3)" stroke="var(--card)" stroke-width="1.2" />`;
+        svg += `<circle cx="${px}" cy="${y(d.kg).toFixed(1)}" r="4" fill="var(--chart-5)" stroke="var(--card)" stroke-width="1.5" />`;
+      });
+
+      const labelIdxs = n === 1 ? [0] : n === 2 ? [0, 1] : [0, Math.floor((n - 1) / 2), n - 1];
+      [...new Set(labelIdxs)].forEach(i => {
+        svg += `<text x="${x(i)}" y="${H - 6}" text-anchor="middle">${items[i].date.slice(5)}</text>`;
+      });
+
+      const sw = cw / Math.max(1, n);
+      items.forEach((d, i) => {
+        svg += `<rect class="hv" data-i="${i}" x="${(x(i) - sw / 2).toFixed(1)}" y="${pT}" width="${Math.max(16, sw).toFixed(1)}" height="${ch}" fill="transparent" />`;
+      });
+      svg += `</svg>
+      <div class="flex items-center gap-4 mt-1.5 text-[11px] text-[var(--muted-foreground)]">
+        <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full" style="background:var(--chart-5)"></span>實做重量 (kg)</span>
+        <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full" style="background:var(--chart-3)"></span>估算 1RM (kg)</span>
+      </div>`;
+      chartEl.innerHTML = svg;
+      chartEl.querySelectorAll('.hv').forEach(rc => {
+        rc.onmousemove = e => {
+          const d = items[Number(rc.dataset.i)];
+          showTip(e, `<div class="font-medium">${d.date} · ${meta.name}</div><div class="text-[var(--muted-foreground)] mt-0.5">最佳組 <strong>${fmtKgClean(d.kg)} kg × ${d.reps} 次</strong><br/>估算 1RM <strong>${d.e1rm.toFixed(1)} kg</strong></div>`);
+        };
+        rc.onmouseleave = hideTip;
+      });
+    }
+
     function renderHistory() {
-      const b = DATA.benchmarks;
+      const b = DATA.benchmarks || {};
+      const rp = b.racePredictions || {};
+      const fa = b.fitnessAge || {};
+      const p5k = fmtDurSec(rp.time5K) || '27:17';
+      const p10k = fmtDurSec(rp.time10K) || '57:10';
+      const pHalf = fmtDurSec(rp.timeHalfMarathon);
+      const rhrList = (DATA.daily || []).slice(-30).map(r => r[2]).filter(x => x != null && x > 0);
+      const avgRhr = rhrList.length ? Math.round(rhrList.reduce((a, c) => a + c, 0) / rhrList.length) : null;
+      const rhrDisplay = fa.rhr || avgRhr || (DATA.today && DATA.today.rhr) || 44;
+
       const cards = [
-        { k: '5K 最佳', v: '26:58', s: '預測 27:17' },
-        { k: '10K 最佳', v: '55:18', s: '預測 57:10' },
-        { k: '半程馬拉松', v: '2:20:17', s: '台南半馬' },
-        { k: '體能年齡', v: `${b.fitnessAge.current} 歲`, s: '靜止心率 44 bpm' },
+        { k: '5K 最佳', v: '26:58', s: `Garmin 預測 ${p5k}` },
+        { k: '10K 最佳', v: '55:18', s: `Garmin 預測 ${p10k}` },
+        { k: '半程馬拉松', v: '2:20:17', s: pHalf ? `預測 ${pHalf} · 台南半馬` : '台南半馬' },
+        { k: '體能年齡', v: `${fa.current != null ? fa.current : '—'} 歲`, s: `靜止心率 ${rhrDisplay} bpm` },
       ];
       $('#milestones-grid').innerHTML = cards.map(c => `
         <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4">
@@ -1667,6 +1841,8 @@
           <div class="text-xs text-[var(--muted-foreground)] mt-0.5">${c.s}</div>
         </div>
       `).join('');
+
+      renderStrengthGrowth();
 
       $$('[data-filter]').forEach(btn => btn.setAttribute('aria-pressed', btn.dataset.filter === state.filter));
       const list = DATA.activities.filter(a => state.filter === 'all' || a[2] === state.filter).slice(0, 20);
@@ -2050,6 +2226,62 @@
       };
     }
 
+    // ==================== DAILY PROTEIN 140G TRACKER ====================
+    const PROTEIN_KEY = 'daily_brief_protein_v1';
+    const PROTEIN_GOAL = 140;
+
+    function readTodayProtein() {
+      const today = todayTaipeiISO();
+      try {
+        const obj = JSON.parse(localStorage.getItem(PROTEIN_KEY) || '{}');
+        if (obj && obj.date === today && Number.isFinite(Number(obj.grams))) {
+          return Math.max(0, Math.round(Number(obj.grams)));
+        }
+      } catch (_) {}
+      return 0;
+    }
+
+    function writeTodayProtein(grams) {
+      const val = Math.max(0, Math.min(400, Math.round(grams)));
+      try { localStorage.setItem(PROTEIN_KEY, JSON.stringify({ date: todayTaipeiISO(), grams: val })); } catch (_) {}
+      return val;
+    }
+
+    function renderProtein() {
+      const valEl = $('#protein-val');
+      if (!valEl) return;
+      const g = readTodayProtein();
+      const pct = Math.min(100, (g / PROTEIN_GOAL) * 100);
+      const reached = g >= PROTEIN_GOAL;
+      valEl.textContent = `${g} / ${PROTEIN_GOAL} g`;
+      const bar = $('#protein-bar');
+      if (bar) {
+        bar.style.width = `${pct.toFixed(1)}%`;
+        bar.style.background = reached ? 'var(--success)' : 'var(--primary)';
+      }
+      const badge = $('#protein-badge');
+      if (badge) badge.classList.toggle('hidden', !reached);
+      const rem = $('#protein-rem');
+      if (rem) rem.textContent = reached ? `已超標 +${g - PROTEIN_GOAL} g` : `還差 ${PROTEIN_GOAL - g} g`;
+    }
+
+    function wireProteinEvents() {
+      $$('[data-add-protein]').forEach(btn => {
+        btn.onclick = () => {
+          const delta = Number(btn.dataset.addProtein || 0);
+          writeTodayProtein(readTodayProtein() + delta);
+          renderProtein();
+        };
+      });
+      const resetBtn = $('#btn-protein-reset');
+      if (resetBtn) {
+        resetBtn.onclick = () => {
+          writeTodayProtein(0);
+          renderProtein();
+        };
+      }
+    }
+
     // ==================== INIT ====================
     function init() {
       $$('[data-tab]').forEach(b => b.onclick = () => {
@@ -2068,8 +2300,10 @@
       });
       $$('[data-range]').forEach(b => b.onclick = () => { state.range = Number(b.dataset.range); renderTrends(); });
       $$('[data-filter]').forEach(b => b.onclick = () => { state.filter = b.dataset.filter; renderHistory(); });
+      $$('[data-lift]').forEach(b => b.onclick = () => { state.lift = b.dataset.lift; renderStrengthGrowth(); });
 
       wireWeightEvents();
+      wireProteinEvents();
       renderToday();
     }
 

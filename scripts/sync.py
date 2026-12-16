@@ -359,6 +359,34 @@ def sync_garmin(
             "acuteLoad": acwr_dto.get("dailyTrainingLoadAcute", payload["today"].get("acuteLoad")),
             "chronicLoad": acwr_dto.get("dailyTrainingLoadChronic", payload["today"].get("chronicLoad")),
         })
+
+        bm = payload.setdefault("benchmarks", {})
+        try:
+            rp = api.get_race_predictions() or {}
+            if isinstance(rp, dict) and (rp.get("time5K") or rp.get("time10K")):
+                bm["racePredictions"] = {
+                    "date": rp.get("calendarDate") or e_str,
+                    "time5K": rp.get("time5K"),
+                    "time10K": rp.get("time10K"),
+                    "timeHalfMarathon": rp.get("timeHalfMarathon"),
+                    "timeMarathon": rp.get("timeMarathon"),
+                }
+        except Exception as exc:
+            print(f"[warn] Garmin get_race_predictions failed: {type(exc).__name__}: {exc}")
+
+        try:
+            fa = api.get_fitnessage_data(e_str) or {}
+            if isinstance(fa, dict) and fa.get("fitnessAge") is not None:
+                comps = fa.get("components") or {}
+                fa_rhr = (comps.get("rhr") or {}).get("value")
+                bm.setdefault("fitnessAge", {}).update({
+                    "current": round(float(fa["fitnessAge"]), 1),
+                    "achievable": round(float(fa["achievableFitnessAge"]), 1) if fa.get("achievableFitnessAge") is not None else None,
+                    "rhr": fa_rhr if fa_rhr is not None else payload["today"].get("rhr"),
+                })
+        except Exception as exc:
+            print(f"[warn] Garmin get_fitnessage_data failed: {type(exc).__name__}: {exc}")
+
     return True, garmin_weight_uploaded
 
 
