@@ -27,6 +27,7 @@ from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 from garminconnect import Garmin
 
 from market_events import build_upcoming_events
+from running_progression import sync_running_progression
 from strength_progression import sync_strength_progression
 
 TZ = ZoneInfo("Asia/Taipei")
@@ -386,6 +387,13 @@ def sync_garmin(
                 })
         except Exception as exc:
             print(f"[warn] Garmin get_fitnessage_data failed: {type(exc).__name__}: {exc}")
+
+        try:
+            run_events = sync_running_progression(api, payload, e_str)
+            if run_events:
+                print(f"[info] Running auto-progression updated {len(run_events)} Garmin workout(s)")
+        except Exception as exc:
+            print(f"[warn] Running progression sync failed (kept cached paces): {type(exc).__name__}: {exc}")
 
     return True, garmin_weight_uploaded
 

@@ -791,6 +791,14 @@
         };
       }
 
+      const runT = (DATA.running && DATA.running.targets) || {};
+      const easyPace = runT.easyPaceRange || '6:10–6:40';
+      const tempoPace = runT.tempoPaceRange || '5:45–6:00';
+      const tempoMin = runT.tempoMin || 20;
+      const intPace = runT.intervalPaceRange || '5:20–5:30';
+      const intReps = runT.intervalReps || 4;
+      const runUpgraded = DATA.running && DATA.running.lastUpgraded;
+
       if (c.key === 'easy_run') {
         if (gate.level === 'yellow' || gate.level === 'load_only') {
           const reasonNote = gate.level === 'load_only'
@@ -800,7 +808,7 @@
             tag: c.tag, pill: '微調減量', color: 'var(--warning)',
             title: '輕鬆跑減量：30–40 分鐘（5–6 km）排酸巡航',
             sub: `${reasonNote}，今天壓低心率慢跑排酸即可，維持有氧頻率同時幫下肢留力。`,
-            chips: ['減量 30–40 分', '心率 132–146', '配速 6:15–6:45'],
+            chips: ['減量 30–40 分', '心率 132–146', `配速參考 ${easyPace}`],
             details: [
               `🟡 調整原因：${gate.summary}。`,
               `跑完收操 10 分鐘，幫明天「${nextLowerLabel}」保留腿力。`
@@ -809,9 +817,9 @@
         }
         return {
           tag: c.tag, pill: '綠燈・狀態很好', color: 'var(--success)',
-          title: '輕鬆有氧跑 45–55 分鐘（7–9 km）',
-          sub: '睡眠、電量與恢復都在線，照課表輕鬆巡航累積有氧底盤。',
-          chips: ['45–55 分鐘', '心率 138–150', '配速 6:05–6:35'],
+          title: '輕鬆有氧跑 40–50 分鐘（手錶課表：Day2 輕鬆有氧跑）',
+          sub: '睡眠、電量與恢復都在線，鎖定有氧心率 138–150 bpm 巡航累積有氧底盤，體能變強同心率會自然越跑越快。',
+          chips: ['40–50 分鐘', '心率 138–150', `配速參考 ${easyPace}`],
           details: [
             `🟢 Garmin 生理指標正常：${gate.summary}。`,
             `下一輪 Day 3 輪到「${nextLowerLabel}」。`
@@ -876,18 +884,22 @@
             chips: ['順延 1 天', '改輕鬆走或休息', '或先做上半身 1'],
             details: [
               `🟡 順延原因：${gate.summary}。`,
-              '符合課表彈性原則：「若恢復偏低或負荷過高，將 Day 6 認真跑順延 1 天」。'
+              `已為你同步手錶課表：節奏 ${tempoMin} 分（${tempoPace}/km）或 ${intReps}×1 km 間歇（${intPace}/km）。`
             ]
           };
         }
+        const upgNote = runUpgraded && runUpgraded.events && runUpgraded.events.length
+          ? `↑ 最近配速自動升級（${runUpgraded.date.slice(5)}）：${runUpgraded.events.map(e => `${e.workout} ${e.to}`).join('；')}，已同步至 Garmin 手錶。`
+          : '系統依你的 Garmin 5K／10K 預測自動調速（變動 ≥ 5 秒/km 即自動更新手錶課表）。';
         return {
           tag: c.tag, pill: '綠燈・全力開跑', color: 'var(--success)',
-          title: '認真跑：20–25 分鐘節奏跑（或 4×1 km 間歇）',
-          sub: '身體準備好了！配合你 5:46/km 的乳酸閾值，今天很適合拉高有氧品質。',
-          chips: ['節奏 5:40–5:55', '心率 165–176', '前後各慢跑 1.5k'],
+          title: `認真跑：${tempoMin} 分鐘節奏跑（或 ${intReps}×1 km 間歇）`,
+          sub: `配速已依你最新 Garmin 完賽預測自動校準，直接開手錶課表「Day6 節奏跑」或「Day6 4x1km間歇跑」開跑即可。`,
+          chips: [`節奏 ${tempoPace}/km`, `間歇 ${intReps}×1k ${intPace}`, '自動調速同步手錶'],
           details: [
             `🟢 Garmin 生理指標正常：${gate.summary}。`,
-            '也可以選擇 4–5 趟 1 公里間歇（5:15–5:25/km，組休慢跑 2.5 分）。'
+            `節奏跑：1.5 km 暖身 → ${tempoMin} 分鐘（${tempoPace}/km）→ 1.5 km 緩和；間歇跑：${intReps} 趟 1 km（${intPace}/km，組休慢跑 2:30）。`,
+            upgNote
           ]
         };
       }
