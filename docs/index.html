@@ -137,17 +137,7 @@
         <div id="hero-chips" class="flex flex-wrap gap-2"></div>
         <div id="hero-exercises" class="hidden space-y-2 pt-1"></div>
 
-        <!-- Simple One-Tap Feeling Adjuster -->
-        <div class="pt-4 border-t border-[var(--border)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <span class="text-xs text-[var(--muted-foreground)]">主觀體感微調（已自動套用 Garmin 生理把關）</span>
-          <div class="inline-flex gap-1.5">
-            <button class="feel-btn px-3 py-1.5 rounded-full text-xs border border-[var(--border)] bg-[var(--background)] transition cursor-pointer" data-feel="0" aria-pressed="true">正常輕鬆</button>
-            <button class="feel-btn px-3 py-1.5 rounded-full text-xs border border-[var(--border)] bg-[var(--background)] transition cursor-pointer" data-feel="1" aria-pressed="false">有點緊</button>
-            <button class="feel-btn px-3 py-1.5 rounded-full text-xs border border-[var(--border)] bg-[var(--background)] transition cursor-pointer" data-feel="2" aria-pressed="false">很痠痛</button>
-          </div>
-        </div>
-
-        <details class="group">
+        <details class="group pt-3 border-t border-[var(--border)]">
           <summary class="text-xs text-[var(--muted-foreground)] cursor-pointer select-none hover:text-[var(--foreground)] transition">
             查看 Garmin 生理把關與判斷原因
           </summary>
@@ -487,7 +477,6 @@
     const state = {
       tab: 'today',
       day: 2,
-      feel: 0,
       lower: 'lower2',
       autoDay: 2,
       autoLower: 'lower2',
@@ -718,7 +707,6 @@
     function getPlan() {
       const t = DATA.today;
       const c = CYCLE.find(x => x.day === state.day);
-      const feel = state.feel;
       const gate = evaluateReadiness(t);
       const nextLowerLabel = state.autoLower === 'lower1' ? '下半身 1（深蹲日）' : '下半身 2（硬舉日）';
 
@@ -762,24 +750,10 @@
       }
 
       if (c.key === 'easy_run') {
-        if (feel === 2) {
-          return {
-            tag: c.tag, pill: '改為溫和恢復', color: 'var(--error)',
-            title: '先不跑步，改做 30 分鐘輕鬆快走與伸展',
-            sub: '雙腿明顯痠痛時改用低衝擊快走促進循環，把腿力留給下一次練腿日。',
-            chips: ['快走 30 分鐘', '心率 115–130', '伸展放鬆 15 分'],
-            details: [
-              `Garmin 指標：${gate.summary}。`,
-              `睡飽後明天再看狀態進「${nextLowerLabel}」。`
-            ]
-          };
-        }
-        if (gate.level === 'yellow' || gate.level === 'load_only' || feel === 1) {
+        if (gate.level === 'yellow' || gate.level === 'load_only') {
           const reasonNote = gate.level === 'load_only'
             ? `睡眠與電量正常，僅近期負荷較高（${gate.loadReasons.join('、')}）`
-            : gate.sysReasons.length
-              ? `Garmin 顯示 ${gate.sysReasons.join('、')}`
-              : '下肢主觀略感緊繃';
+            : `Garmin 顯示 ${gate.sysReasons.join('、')}`;
           return {
             tag: c.tag, pill: '微調減量', color: 'var(--warning)',
             title: '輕鬆跑減量：30–40 分鐘（5–6 km）排酸巡航',
@@ -794,7 +768,7 @@
         return {
           tag: c.tag, pill: '綠燈・狀態很好', color: 'var(--success)',
           title: '輕鬆有氧跑 45–55 分鐘（7–9 km）',
-          sub: '睡眠、電量與恢復都在線，雙腿也很輕快，照課表輕鬆巡航累積有氧底盤。',
+          sub: '睡眠、電量與恢復都在線，照課表輕鬆巡航累積有氧底盤。',
           chips: ['45–55 分鐘', '心率 138–150', '配速 6:05–6:35'],
           details: [
             `🟢 Garmin 生理指標正常：${gate.summary}。`,
@@ -806,19 +780,6 @@
       if (c.key === 'lower') {
         const isL2 = state.lower === 'lower2';
         const label = isL2 ? '下半身 2（硬舉日）' : '下半身 1（深蹲日）';
-        if (feel === 2) {
-          return {
-            tag: `Day 3 · ${label}`, pill: '建議順延一天', color: 'var(--error)',
-            title: `今天先換成休息日，${label} 順延到明天`,
-            sub: '全程不使用護腰與拉力帶，雙腿還很痠時硬推重負荷容易代償，先睡飽一晚品質會好很多。',
-            chips: ['與 Day 4 交換', '伸展 15 分鐘', '蛋白質 140 g'],
-            exercises: getDynamicWorkouts(state.lower),
-            details: [
-              `Garmin 指標：${gate.summary}。`,
-              '若今天仍想進健身房，建議不升重並改做 3 組輕鬆保底。'
-            ]
-          };
-        }
         if (gate.level === 'yellow') {
           return {
             tag: `Day 3 · ${label}`,
@@ -834,16 +795,13 @@
             ]
           };
         }
-        if (gate.level === 'load_only' || feel === 1) {
-          const reasonNote = gate.level === 'load_only'
-            ? `睡眠與電量正常，僅前期訓練負荷偏高（${gate.loadReasons.join('、')}）`
-            : '雙腿略感緊繃';
+        if (gate.level === 'load_only') {
           return {
             tag: `Day 3 · ${label}`,
             pill: '熱身加長・照表穩推',
             color: 'var(--warning)',
             title: `執行 ${label}（熱身加長・照表推進）`,
-            sub: `${reasonNote}，先多做 2 組空槓／輕重量暖身；主項照原重量開練，若做到第 3 組覺得腿力明顯掉速再收工保底即可。`,
+            sub: `睡眠與電量正常，僅前期訓練負荷偏高（${gate.loadReasons.join('、')}），先多做 2 組空槓／輕重量暖身；主項照原重量開練，若做到第 3 組覺得腿力明顯掉速再收工保底即可。`,
             chips: ['4 動作 × 3–4 組', '熱身多加 2 組', '無護腰・鎖緊核心'],
             exercises: getDynamicWorkouts(state.lower),
             details: [
@@ -868,18 +826,15 @@
       }
 
       if (c.key === 'quality_run') {
-        if (gate.level === 'yellow' || gate.level === 'load_only' || feel >= 1) {
-          const reasonNote = gate.allReasons.length
-            ? `Garmin 顯示 ${gate.allReasons.join('、')}`
-            : '雙腿仍有緊繃或痠痛';
+        if (gate.level === 'yellow' || gate.level === 'load_only') {
           return {
             tag: c.tag, pill: '順延 1 天', color: 'var(--warning)',
             title: '依彈性原則：認真跑順延 1 天，今天先輕鬆恢復',
-            sub: `${reasonNote}，把高強度節奏／間歇留到腿力與恢復到位時再跑，品質更好也不易受傷。`,
+            sub: `Garmin 顯示 ${gate.allReasons.join('、')}，把高強度節奏／間歇留到腿力與恢復到位時再跑，品質更好也不易受傷。`,
             chips: ['順延 1 天', '改輕鬆走或休息', '或先做上半身 1'],
             details: [
               `🟡 順延原因：${gate.summary}。`,
-              '符合課表彈性原則：「若恢復偏低或下肢緊繃，將 Day 6 認真跑順延 1 天」。'
+              '符合課表彈性原則：「若恢復偏低或負荷過高，將 Day 6 認真跑順延 1 天」。'
             ]
           };
         }
@@ -912,9 +867,7 @@
       }
       const loadNote = gate.level === 'load_only'
         ? '睡眠與電量正常（Garmin 準備度偏低屬前期下肢／有氧負荷所致），上肢推拉完全不受影響，照常開練！'
-        : feel >= 1
-          ? '全身生理指標正常且上肢訓練不影響下肢恢復，可照表穩定推進次數與重量。'
-          : '恢復狀態良好，4 組全數做滿目標次數上限後系統會自動升重並同步 Garmin 課表。';
+        : '恢復狀態良好，4 組全數做滿目標次數上限後系統會自動升重並同步 Garmin 課表。';
       return {
         tag: c.tag, pill: '綠燈・照常開練', color: 'var(--success)',
         title: `執行 ${titleName}（4 組雙進階）`,
@@ -1096,7 +1049,6 @@
         renderToday();
       });
       $('#lower-switch-row').classList.toggle('hidden', state.day !== 3);
-      $$('[data-feel]').forEach(b => b.setAttribute('aria-pressed', Number(b.dataset.feel) === state.feel));
       $$('[data-lower]').forEach(b => b.setAttribute('aria-pressed', b.dataset.lower === state.lower));
       $('#sync-stamp').textContent = `同步：${DATA.generatedAt.slice(5, 16)}`;
       renderTodayWeight();
@@ -2087,7 +2039,6 @@
         if (state.tab === 'history') renderHistory();
       });
 
-      $$('[data-feel]').forEach(b => b.onclick = () => { state.feel = Number(b.dataset.feel); renderToday(); });
       $$('[data-lower]').forEach(b => b.onclick = () => {
         state.lower = b.dataset.lower;
         state.userPickedLower = (state.lower !== state.autoLower);
