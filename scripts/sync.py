@@ -26,6 +26,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 from garminconnect import Garmin
 
+from market_events import build_upcoming_events
 from strength_progression import sync_strength_progression
 
 TZ = ZoneInfo("Asia/Taipei")
@@ -614,6 +615,11 @@ def sync_market(now_tw: dt.datetime, existing_market: dict | None):
         )
     )
     twse_brief = existing_market.get("twseBrief") if same_day_twse else None
+    try:
+        upcoming_events = build_upcoming_events(today, include_live_earnings=True)
+    except Exception as exc:
+        print(f"[warn] Upcoming events build failed (kept cached): {type(exc).__name__}: {exc}")
+        upcoming_events = (existing_market or {}).get("upcomingEvents", [])
 
     return {
         "date": today.isoformat(),
@@ -631,6 +637,7 @@ def sync_market(now_tw: dt.datetime, existing_market: dict | None):
             "SPCX": spcx,
             "NVDA": nvda,
         },
+        "upcomingEvents": upcoming_events,
         "twseNewsCurated": bool(same_day_twse),
         "twseBrief": twse_brief,
         "twseNews": twse_news,

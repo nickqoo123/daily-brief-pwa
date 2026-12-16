@@ -182,8 +182,8 @@
       <!-- Card 2: Foreign & Dealer Institutional Flows -->
       <section id="inst-card" class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 space-y-3.5"></section>
 
-      <!-- Card 3: Today's TWSE Market News Analysis -->
-      <section id="twse-news-card" class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 space-y-4"></section>
+      <!-- Card 3: Upcoming 2-Week Market Catalysts Timeline -->
+      <section id="catalysts-card" class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 space-y-4"></section>
 
       <!-- Card 4: Auto Grid Trading Tracker (SpaceX & NVDA) -->
       <section class="space-y-3">
@@ -194,17 +194,17 @@
         <div id="grid-cards" class="grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
       </section>
 
-      <!-- Card 5: Today's SpaceX News -->
-      <section class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 space-y-3.5">
-        <div class="flex items-center justify-between">
-          <h3 class="text-sm font-semibold">今日 SpaceX 焦點新聞</h3>
-          <span id="news-date-tag" class="text-xs text-[var(--muted-foreground)]"></span>
-        </div>
-        <div id="spacex-news-list" class="divide-y divide-[var(--border)]/60"></div>
-      </section>
+      <!-- Optional Collapsed Raw Headlines (Zero Clutter Default) -->
+      <details id="raw-news-drawer" class="bg-[var(--card)] border border-[var(--border)] rounded-2xl px-5 py-3.5">
+        <summary class="text-xs text-[var(--muted-foreground)] cursor-pointer select-none hover:text-[var(--foreground)] flex items-center justify-between">
+          <span>展開即時快訊連結（台股・SpaceX 選看）</span>
+          <span id="news-date-tag" class="font-mono text-[11px]"></span>
+        </summary>
+        <div id="raw-news-list" class="mt-3 pt-3 border-t border-[var(--border)]/60 divide-y divide-[var(--border)]/50"></div>
+      </details>
 
       <div class="px-1 text-xs text-[var(--muted-foreground)]">
-        ※ 盤勢研判、籌碼統計與網格試算僅供個人資訊追蹤參考，不構成任何投資建議。
+        ※ 盤勢研判、大事時程與網格試算僅供個人資訊追蹤參考，不構成任何投資建議。
       </div>
     </main>
 
@@ -1342,36 +1342,55 @@
         `;
       }
 
-      // 3. Today's TWSE Market News Analysis
-      const brief = m.twseBrief;
-      const twNews = m.twseNews || [];
-      $('#twse-news-card').innerHTML = `
-        <div class="flex items-center justify-between">
-          <h3 class="text-sm font-semibold">今日台股大盤新聞分析</h3>
-          <span class="text-xs text-[var(--muted-foreground)]">${m.date} 盤後整理</span>
-        </div>
-        ${brief ? `
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            ${brief.points.map(pt => `
-              <div class="p-3 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-1">
-                <div class="text-xs font-semibold">${pt.k}</div>
-                <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">${pt.v}</p>
-              </div>
-            `).join('')}
+      // 3. Upcoming 2-Week Key Market Catalysts Timeline
+      const todayISO = todayTaipeiISO();
+      const rawEvents = Array.isArray(m.upcomingEvents) ? m.upcomingEvents : [];
+      const upcoming = rawEvents.filter(ev => ev && ev.date && ev.date >= todayISO);
+      const countLabel = (dStr) => {
+        const diff = dayDiffISO(todayISO, dStr);
+        if (diff <= 0) return { text: '今天', color: 'var(--error)' };
+        if (diff === 1) return { text: '明天', color: 'var(--warning)' };
+        if (diff <= 3) return { text: `${diff} 天後`, color: 'var(--primary)' };
+        return { text: `${diff} 天後`, color: 'var(--muted-foreground)' };
+      };
+
+      $('#catalysts-card').innerHTML = `
+        <div class="flex flex-wrap items-baseline justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-semibold">未來兩週關鍵風向球時間表</h3>
+            <p class="text-xs text-[var(--muted-foreground)] mt-0.5">只整理影響台股・NVDA・SPCX 的即將發生大事</p>
           </div>
-        ` : ''}
-        <div class="divide-y divide-[var(--border)]/60">
-          ${twNews.map(n => `
-            <article class="py-3 first:pt-0 last:pb-0 space-y-1">
-              <div class="flex items-center justify-between gap-2 text-xs text-[var(--muted-foreground)]">
-                <span class="px-2 py-0.5 rounded-full bg-[var(--background)] border border-[var(--border)]">${n.tag || '台股'}</span>
-                <span>${n.source} · ${n.time}</span>
-              </div>
-              <a href="${n.url}" target="_blank" rel="noopener noreferrer" class="block text-sm font-medium hover:underline leading-snug">${n.title}</a>
-              ${n.summary ? `<p class="text-xs text-[var(--muted-foreground)] leading-relaxed">${n.summary}</p>` : ''}
-            </article>
-          `).join('')}
+          <span class="text-xs font-mono text-[var(--muted-foreground)]">${upcoming.length} 項關鍵事件</span>
         </div>
+
+        ${upcoming.length ? `
+          <div class="hidden sm:grid sm:grid-cols-12 gap-3 pb-2 border-b border-[var(--border)] text-[11px] font-medium text-[var(--muted-foreground)]">
+            <div class="col-span-3">日期（美東／台灣）</div>
+            <div class="col-span-4">關鍵事件</div>
+            <div class="col-span-5">核心關注點</div>
+          </div>
+          <div class="divide-y divide-[var(--border)]/60">
+            ${upcoming.map(ev => {
+              const cd = countLabel(ev.date);
+              return `
+                <article class="py-3.5 first:pt-1 last:pb-0 grid grid-cols-1 sm:grid-cols-12 gap-2 sm:gap-3 items-start">
+                  <div class="sm:col-span-3 space-y-1">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <span class="text-xs sm:text-sm font-semibold font-mono tabular-nums">${ev.dateLabel || ev.date.slice(5)}</span>
+                      <span class="px-2 py-0.5 rounded-full text-[11px] font-medium border" style="border-color:${cd.color};color:${cd.color}">${cd.text}</span>
+                    </div>
+                    ${ev.subDate ? `<div class="text-[11px] text-[var(--muted-foreground)]">${ev.subDate}</div>` : ''}
+                  </div>
+                  <div class="sm:col-span-4 space-y-1">
+                    <div class="text-sm font-semibold leading-snug">${ev.title}</div>
+                    ${ev.tag ? `<span class="inline-block px-2 py-0.5 rounded-full text-[11px] bg-[var(--background)] border border-[var(--border)] text-[var(--muted-foreground)]">${ev.tag}</span>` : ''}
+                  </div>
+                  <p class="sm:col-span-5 text-xs text-[var(--muted-foreground)] leading-relaxed">${ev.focus || ''}</p>
+                </article>
+              `;
+            }).join('')}
+          </div>
+        ` : `<div class="py-4 text-center text-xs text-[var(--muted-foreground)]">尚無近期大事，點頂部「☁ 雲端同步」更新時間表</div>`}
       `;
 
       // 4. Stepped Grid Cards (SPCX & NVDA)
@@ -1387,16 +1406,19 @@
         };
       });
 
-      // 5. SpaceX Daily News
-      $('#news-date-tag').textContent = `${m.date} 當日精選`;
-      $('#spacex-news-list').innerHTML = (m.spacexNews || []).map(n => `
-        <article class="py-3.5 first:pt-0 last:pb-0 space-y-1.5">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <span class="px-2 py-0.5 rounded-full text-xs bg-[var(--background)] border border-[var(--border)] text-[var(--muted-foreground)]">${n.tag || 'SpaceX'}</span>
-            <span class="text-xs text-[var(--muted-foreground)]">${n.source} · ${n.time}</span>
+      // 5. Optional Collapsed Raw Headlines (compact backup only)
+      const combinedRaw = [
+        ...(m.twseNews || []).slice(0, 3),
+        ...(m.spacexNews || []).slice(0, 3),
+      ];
+      $('#news-date-tag').textContent = `${combinedRaw.length} 則`;
+      $('#raw-news-list').innerHTML = combinedRaw.map(n => `
+        <article class="py-2.5 first:pt-0 last:pb-0 space-y-1">
+          <div class="flex items-center justify-between gap-2 text-[11px] text-[var(--muted-foreground)]">
+            <span class="px-2 py-0.5 rounded-full bg-[var(--background)] border border-[var(--border)]">${n.tag || '快訊'}</span>
+            <span>${n.source} · ${n.time}</span>
           </div>
-          <a href="${n.url}" target="_blank" rel="noopener noreferrer" class="block text-sm font-medium hover:underline leading-snug">${n.title}</a>
-          ${n.summary ? `<p class="text-xs text-[var(--muted-foreground)] leading-relaxed">${n.summary}</p>` : ''}
+          <a href="${n.url}" target="_blank" rel="noopener noreferrer" class="block text-xs font-medium hover:underline leading-snug">${n.title}</a>
         </article>
       `).join('');
     }
