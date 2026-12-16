@@ -2,10 +2,11 @@ name: Daily Garmin & Market Sync
 
 on:
   schedule:
-    # Taiwan time (UTC+8): 08:30, 15:15 (after 15:00 TWSE BFI82U), 22:30
-    - cron: "30 0 * * *"
-    - cron: "15 7 * * *"
-    - cron: "30 14 * * *"
+    # Off-peak minutes to avoid GitHub Actions :00/:30 UTC congestion
+    # Taiwan time (UTC+8): 08:17, 15:17 (after 15:00 TWSE BFI82U), 22:23
+    - cron: "17 0 * * *"
+    - cron: "17 7 * * *"
+    - cron: "23 14 * * *"
   workflow_dispatch:
     inputs:
       weight_kg:

@@ -106,7 +106,8 @@
         <div class="flex flex-wrap items-center gap-2 mt-0.5">
           <h1 class="text-xl sm:text-2xl font-semibold tracking-tight">每日訓練與投資簡報</h1>
           <button type="button" data-open-weight title="輸入今日體重並同步" class="px-2.5 py-0.5 rounded-full text-xs font-medium border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] hover:border-[var(--primary)] cursor-pointer transition">＋ 記體重</button>
-          <button id="btn-refresh" title="重新抓取最新同步資料" class="px-2 py-0.5 rounded-full text-xs border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">↻ 更新</button>
+          <button id="btn-cloud-sync" type="button" title="立刻觸發雲端重新抓取最新 Garmin 與股市" class="px-2.5 py-0.5 rounded-full text-xs border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:border-[var(--primary)] cursor-pointer transition">☁ 雲端同步</button>
+          <button id="btn-refresh" title="重新讀取最新加密檔" class="px-2 py-0.5 rounded-full text-xs border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">↻ 更新</button>
           <button id="btn-lock" title="鎖定並清除本機記憶密碼" class="px-2 py-0.5 rounded-full text-xs border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">鎖定</button>
         </div>
       </div>
@@ -1711,15 +1712,50 @@
       if (modal) modal.classList.add('hidden');
     }
 
-    async function dispatchWeightToCloud(dateStr, kg) {
+    let lastMetaUpdatedAt = null;
+    let lastMetaObj = null;
+    let pollTimer = null;
+
+    async function fetchLatestMeta() {
+      try {
+        const r = await fetch(`./meta.json?t=${Date.now()}`, { cache: 'no-store' });
+        if (!r.ok) return null;
+        const m = await r.json();
+        lastMetaObj = m;
+        if (m && m.updatedAt) lastMetaUpdatedAt = m.updatedAt;
+        return m;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function pollForFreshSync(prevUpdatedAt, onDone) {
+      if (pollTimer) clearInterval(pollTimer);
+      let tries = 0;
+      pollTimer = setInterval(async () => {
+        tries += 1;
+        const m = await fetchLatestMeta();
+        if (m && m.updatedAt && m.updatedAt !== prevUpdatedAt) {
+          clearInterval(pollTimer);
+          pollTimer = null;
+          const pw = activePasscode || (() => { try { return localStorage.getItem(PASS_KEY); } catch (_) { return null; } })();
+          if (pw && DATA) {
+            await loadAndUnlock(pw, false).catch(() => {});
+          }
+          if (onDone) onDone(true, m);
+          return;
+        }
+        if (tries >= 12) {
+          clearInterval(pollTimer);
+          pollTimer = null;
+          if (onDone) onDone(false, m);
+        }
+      }, 12000);
+    }
+
+    async function triggerWorkflowDispatch(inputs) {
       const pat = readGhPat();
       if (!pat) return { skipped: true };
-      const pw = activePasscode || (() => { try { return localStorage.getItem(PASS_KEY); } catch (_) { return null; } })();
-      if (!pw) throw new Error('找不到解鎖密碼，請重新解鎖後再試');
-
-      const encBlob = await encryptBlob({ d: dateStr, w: kg }, pw);
-      const encParam = 'enc:' + btoa(JSON.stringify(encBlob));
-
       const res = await fetch(`https://api.github.com/repos/${GH_REPO}/actions/workflows/${GH_WORKFLOW}/dispatches`, {
         method: 'POST',
         headers: {
@@ -1728,14 +1764,7 @@
           'X-GitHub-Api-Version': '2022-11-28',
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({
-          ref: 'main',
-          inputs: {
-            weight_kg: encParam,
-            weight_date: '',
-            skip_market: 'true',
-          },
-        }),
+        body: JSON.stringify({ ref: 'main', inputs }),
       });
       if (res.status === 204 || res.ok) return { ok: true };
       if (res.status === 401 || res.status === 403) {
@@ -1745,11 +1774,62 @@
       throw new Error(`雲端觸發失敗 (HTTP ${res.status})${errTxt ? '：' + errTxt.slice(0, 80) : ''}`);
     }
 
+    async function dispatchWeightToCloud(dateStr, kg) {
+      const pat = readGhPat();
+      if (!pat) return { skipped: true };
+      const pw = activePasscode || (() => { try { return localStorage.getItem(PASS_KEY); } catch (_) { return null; } })();
+      if (!pw) throw new Error('找不到解鎖密碼，請重新解鎖後再試');
+
+      const encBlob = await encryptBlob({ d: dateStr, w: kg }, pw);
+      const encParam = 'enc:' + btoa(JSON.stringify(encBlob));
+
+      // If today's full Garmin + Market sync hasn't happened yet, do a full sync automatically!
+      const todayStr = todayTaipeiISO();
+      const needsFullSync = !DATA || !DATA.today || DATA.today.date !== todayStr || (lastMetaObj && lastMetaObj.marketOk === false);
+
+      await triggerWorkflowDispatch({
+        weight_kg: encParam,
+        weight_date: '',
+        skip_market: needsFullSync ? 'false' : 'true',
+      });
+      return { ok: true, fullSync: needsFullSync };
+    }
+
     function wireWeightEvents() {
       $$('[data-open-weight]').forEach(btn => { btn.onclick = openWeightModal; });
       $('#btn-close-weight').onclick = closeWeightModal;
       $('#weight-modal').onclick = (e) => { if (e.target === $('#weight-modal')) closeWeightModal(); };
       document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeWeightModal(); });
+
+      const cloudBtn = $('#btn-cloud-sync');
+      if (cloudBtn) {
+        cloudBtn.onclick = async () => {
+          if (!readGhPat()) {
+            openWeightModal();
+            $('#gh-sync-details').open = true;
+            setWeightStatus('請先貼上一次 GitHub Fine-grained Token，即可一鍵觸發雲端完整同步（Garmin＋股市）。', 'neutral');
+            return;
+          }
+          cloudBtn.disabled = true;
+          cloudBtn.textContent = '☁ 觸發中…';
+          try {
+            const prevStamp = lastMetaUpdatedAt || (DATA && DATA.generatedAt) || '';
+            await triggerWorkflowDispatch({ weight_kg: '', weight_date: '', skip_market: 'false' });
+            cloudBtn.textContent = '☁ 抓取中…';
+            pollForFreshSync(prevStamp, (updated) => {
+              cloudBtn.disabled = false;
+              cloudBtn.textContent = updated ? '✓ 同步完成' : '☁ 雲端同步';
+              if (updated) setTimeout(() => { cloudBtn.textContent = '☁ 雲端同步'; }, 3000);
+            });
+          } catch (err) {
+            cloudBtn.disabled = false;
+            cloudBtn.textContent = '☁ 同步失敗';
+            setTimeout(() => { cloudBtn.textContent = '☁ 雲端同步'; }, 2500);
+            openWeightModal();
+            setWeightStatus(`雲端同步失敗：${err.message || err}`, 'err');
+          }
+        };
+      }
 
       $('#btn-save-pat').onclick = () => {
         const val = ($('#gh-pat-input').value || '').trim();
@@ -1761,7 +1841,7 @@
         $('#gh-pat-input').value = '';
         updateGhSyncBadge();
         $('#gh-sync-details').open = false;
-        setWeightStatus('✓ 已儲存雲端同步 Token！現在輸入體重按「儲存並同步」就會自動寫入 GitHub 與 Garmin Connect。', 'ok');
+        setWeightStatus('✓ 已儲存雲端同步 Token！現在輸入體重或點頂部「☁ 雲端同步」都會自動同步最新 Garmin 與股市。', 'ok');
       };
 
       $('#btn-clear-pat').onclick = () => {
@@ -1797,16 +1877,18 @@
             setWeightStatus(`✓ 已更新為 ${kg.toFixed(1)} kg（存於本機）。若要自動加密同步至 GitHub 與 Garmin Connect，請展開下方設定貼上 Token。`, 'ok');
             $('#gh-sync-details').open = true;
           } else {
+            const prevStamp = lastMetaUpdatedAt || (DATA && DATA.generatedAt) || '';
             setWeightStatus(`已更新本機為 ${kg.toFixed(1)} kg，正在加密送往 GitHub 與 Garmin Connect…`, 'neutral');
-            await dispatchWeightToCloud(dateStr, kg);
-            setWeightStatus(`✓ 已送出 ${kg.toFixed(1)} kg（${dateStr}）至雲端加密並同步 Garmin Connect！約 30–60 秒完成。`, 'ok');
+            const res = await dispatchWeightToCloud(dateStr, kg);
+            const modeNote = res.fullSync
+              ? '（偵測到今日尚未完整同步，已順便抓取今日睡眠、課表與股市，約 60 秒後自動更新）'
+              : '（約 30–60 秒後自動更新）';
+            setWeightStatus(`✓ 已送出 ${kg.toFixed(1)} kg（${dateStr}）至雲端加密並同步 Garmin Connect！${modeNote}`, 'ok');
             $('#weight-kg-input').value = '';
-            // Auto-refresh encrypted data after workflow completes
-            [45000, 90000].forEach(delay => {
-              setTimeout(() => {
-                const pw = activePasscode || (() => { try { return localStorage.getItem(PASS_KEY); } catch (_) { return null; } })();
-                if (pw && DATA) loadAndUnlock(pw, false).catch(() => {});
-              }, delay);
+            pollForFreshSync(prevStamp, (updated) => {
+              if (updated && !$('#weight-modal').classList.contains('hidden')) {
+                setWeightStatus(`✓ 雲端與 Garmin 已同步完成，畫面已自動更新為最新資料！`, 'ok');
+              }
             });
           }
         } catch (err) {
@@ -1945,13 +2027,11 @@
       if ('serviceWorker' in navigator) {
         navigator.serviceWorker.register('./sw.js').catch(() => {});
       }
-      fetch(`./meta.json?t=${Date.now()}`, { cache: 'no-store' })
-        .then(r => r.ok ? r.json() : null)
-        .then(meta => {
-          if (meta && meta.updatedAt) {
-            $('#lock-meta').textContent = `最新同步：${meta.updatedAt} · AES-256 加密`;
-          }
-        }).catch(() => {});
+      fetchLatestMeta().then(meta => {
+        if (meta && meta.updatedAt) {
+          $('#lock-meta').textContent = `最新同步：${meta.updatedAt} · AES-256 加密`;
+        }
+      });
 
       const saved = (() => { try { return localStorage.getItem(PASS_KEY); } catch (_) { return null; } })();
       if (saved) {
