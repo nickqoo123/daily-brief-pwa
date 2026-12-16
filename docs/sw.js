@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'daily-brief-shell-v6';
+const SHELL_CACHE = 'daily-brief-shell-v7';
 const SHELL_ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (e) => {

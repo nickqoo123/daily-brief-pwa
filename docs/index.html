@@ -653,8 +653,14 @@
 
     // ==================== TAB 1: TODAY ====================
     function evaluateReadiness(t) {
-      const redReasons = [];
-      const yellowReasons = [];
+      // Split into:
+      // 1) Systemic recovery (sleep, body battery, HRV, stress) -> calibrated to user's ~6h efficient-sleep baseline
+      // 2) Load-only (training readiness / ACWR) -> normal after hard runs/hikes; does NOT pause Upper Body or force full rest alone
+      const sysExtreme = [];
+      const sysSevere = [];
+      const sysModerate = [];
+      const loadReasons = [];
+
       const tr = t.trScore;
       const sleepSc = t.sleepScore;
       const sleepMin = t.sleepMin;
@@ -664,44 +670,49 @@
       const stress = t.stress;
       const acwr = t.acwr;
 
-      if (tr != null && tr < 30) redReasons.push(`訓練準備度過低（${tr} 分）`);
-      else if (tr != null && tr < 55) yellowReasons.push(`訓練準備度偏低（${tr} 分）`);
-
-      if (sleepSc != null && sleepSc < 55) redReasons.push(`睡眠分數極差（${sleepSc} 分）`);
-      else if (sleepSc != null && sleepSc < 70) yellowReasons.push(`睡眠分數偏低（${sleepSc} 分）`);
-
-      if (sleepMin != null && sleepMin > 0 && sleepMin < 270) redReasons.push(`睡眠嚴重不足（僅 ${fmtH(sleepMin)}）`);
-      else if (sleepMin != null && sleepMin >= 270 && sleepMin < 330) yellowReasons.push(`睡眠時數偏短（${fmtH(sleepMin)}）`);
-
-      if (bb != null && bb < 45) redReasons.push(`體力電量未回充（最高僅 ${bb}）`);
-      else if (bb != null && bb < 65) yellowReasons.push(`體力電量偏低（最高 ${bb}）`);
-
+      if (sleepMin != null && sleepMin > 0) {
+        if (sleepMin < 225) sysExtreme.push(`睡眠嚴重不足（僅 ${fmtH(sleepMin)}）`);
+        else if (sleepMin < 260) sysSevere.push(`睡眠偏短（${fmtH(sleepMin)}）`);
+      }
+      if (sleepSc != null) {
+        if (sleepSc < 50) sysExtreme.push(`睡眠分數極差（${sleepSc} 分）`);
+        else if (sleepSc < 60) sysSevere.push(`睡眠分數偏低（${sleepSc} 分）`);
+        else if (sleepSc < 68) sysModerate.push(`睡眠分數略低（${sleepSc} 分）`);
+      }
+      if (bb != null) {
+        if (bb < 40) sysExtreme.push(`體力電量未回充（最高僅 ${bb}）`);
+        else if (bb < 52) sysSevere.push(`體力電量偏低（最高 ${bb}）`);
+        else if (bb < 62) sysModerate.push(`體力電量略低（最高 ${bb}）`);
+      }
       if (hrvSt === 'LOW' || hrvSt === 'POOR') {
-        if ((sleepSc != null && sleepSc < 65) || (tr != null && tr < 50) || (bb != null && bb < 60)) {
-          redReasons.push(`HRV 偏低（${hrv ?? '—'} ms）且恢復不足`);
-        } else {
-          yellowReasons.push(`HRV 狀態偏低（${hrv ?? '—'} ms）`);
-        }
+        sysSevere.push(`HRV 狀態偏低（${hrv ?? '—'} ms）`);
       } else if (hrvSt === 'UNBALANCED') {
-        yellowReasons.push(`HRV 偏離基準（${hrv ?? '—'} ms）`);
+        sysModerate.push(`HRV 偏離基準（${hrv ?? '—'} ms）`);
+      }
+      if (stress != null) {
+        if (stress >= 54) sysSevere.push(`壓力偏高（${stress}）`);
+        else if (stress >= 45) sysModerate.push(`壓力略高（${stress}）`);
       }
 
-      if (stress != null && stress >= 55) redReasons.push(`壓力過高（${stress}）`);
-      else if (stress != null && stress >= 40) yellowReasons.push(`壓力偏高（${stress}）`);
+      if (tr != null && tr < 30) loadReasons.push(`訓練準備度暫低（${tr} 分）`);
+      if (acwr != null && acwr >= 1.45) loadReasons.push(`週負荷比偏高（ACWR ${Number(acwr).toFixed(2)}）`);
 
-      if (acwr != null && acwr >= 1.55) redReasons.push(`負荷比過高（ACWR ${Number(acwr).toFixed(2)}）`);
-      else if (acwr != null && acwr >= 1.4) yellowReasons.push(`週負荷偏高（ACWR ${Number(acwr).toFixed(2)}）`);
-
+      // Red ONLY on genuine whole-body crash (never from training readiness alone)
       let level = 'green';
-      if (redReasons.length > 0 || yellowReasons.length >= 3) {
+      if (sysExtreme.length > 0 || sysSevere.length >= 2 || (sysSevere.length >= 1 && sysModerate.length >= 2)) {
         level = 'red';
-      } else if (yellowReasons.length > 0) {
+      } else if (sysSevere.length > 0 || sysModerate.length >= 2) {
         level = 'yellow';
+      } else if (loadReasons.length > 0) {
+        level = 'load_only';
       }
 
-      const allReasons = [...redReasons, ...yellowReasons];
-      const summary = allReasons.length ? allReasons.join('、') : `睡眠 ${sleepSc ?? '—'} 分、準備度 ${tr ?? '—'} 分、電量 ${bb ?? '—'}、HRV ${hrv ?? '—'} ms`;
-      return { level, redReasons, yellowReasons, allReasons, summary };
+      const sysReasons = [...sysExtreme, ...sysSevere, ...sysModerate];
+      const allReasons = [...sysReasons, ...loadReasons];
+      const summary = allReasons.length
+        ? allReasons.join('、')
+        : `睡眠 ${sleepSc ?? '—'} 分（${fmtH(sleepMin)}）、電量 ${bb ?? '—'}、HRV ${hrv ?? '—'} ms`;
+      return { level, sysExtreme, sysSevere, sysModerate, sysReasons, loadReasons, allReasons, summary };
     }
 
     function getPlan() {
@@ -719,7 +730,7 @@
           color: gate.level === 'red' ? 'var(--warning)' : 'var(--chart-2)',
           title: '完全休息日：好好伸展、提早睡覺',
           sub: gate.level === 'red'
-            ? `目前生理指標偏低（${gate.summary}），今天正好是休息日，全力補眠與補充水分最有感。`
+            ? `目前全身生理指標偏低（${gate.summary}），今天正好是休息日，全力補眠與補水最有感。`
             : '利用休息日好好修復肌肉與神經系統，對增肌跟跑步進步最有感。',
           chips: ['目標睡滿 7 小時', '輕鬆伸展 15 分', '蛋白質 140 g'],
           details: [
@@ -729,24 +740,22 @@
         };
       }
 
-      // RED LIGHT GATE: Overrides ALL training days (upper, lower, easy run, quality run)
+      // RED LIGHT GATE: Genuine whole-body crash only (~1-3 days/month)
       if (gate.level === 'red') {
         const dayTitle = c.key === 'lower'
           ? (state.lower === 'lower2' ? '下半身 2（硬舉日）' : '下半身 1（深蹲日）')
           : c.name;
-        const whyList = gate.redReasons.length
-          ? gate.redReasons
-          : [`多項指標同時偏低（${gate.yellowReasons.join('、')}）`];
+        const whyList = gate.sysReasons.length ? gate.sysReasons : gate.allReasons;
         return {
-          tag: `${c.tag} · 生理紅燈`,
-          pill: '狀態過差・建議休兵',
+          tag: `${c.tag} · 全身紅燈`,
+          pill: '全身見底・建議休兵',
           color: 'var(--error)',
-          title: `今天狀態太差，先休兵一天，「${dayTitle}」順延至明天`,
-          sub: `Garmin 偵測到 ${whyList.join('、')}，硬練只會拉高受傷風險與過度訓練；今天改成完全休息或輕鬆散步，把課表留到恢復後再做！`,
-          chips: ['課表順延 1 天', '散步伸展 20 分', '提早睡覺＋蛋白質 140 g'],
+          title: `今天全身恢復見底，先休兵一天，「${dayTitle}」順延至明天`,
+          sub: `Garmin 偵測到 ${whyList.join('、')}，屬於全身性疲勞或嚴重欠睡；硬練反而容易受傷或生病，先睡飽一晚明天再戰！`,
+          chips: ['課表順延 1 天', '散步伸展 20 分', '補眠＋蛋白質 140 g'],
           details: [
-            `🔴 觸發休兵條件：${gate.summary}。`,
-            '若晚上覺得精神有回升想稍微活動，上限為 20 分鐘低心率快走（< 120 bpm）或滾筒伸展，不進重訓與跑步。',
+            `🔴 觸發全休條件：${gate.summary}。`,
+            '若晚上精神回升想稍微活動，上限為 20 分鐘低心率快走（< 120 bpm）或滾筒伸展。',
             '放心，自動循環系統會幫你保留今天的課表，不會跳過。'
           ]
         };
@@ -765,17 +774,19 @@
             ]
           };
         }
-        if (gate.level === 'yellow' || feel === 1) {
-          const reasonNote = gate.yellowReasons.length
-            ? `Garmin 顯示 ${gate.yellowReasons.join('、')}`
-            : '下肢主觀略感緊繃';
+        if (gate.level === 'yellow' || gate.level === 'load_only' || feel === 1) {
+          const reasonNote = gate.level === 'load_only'
+            ? `睡眠與電量正常，僅近期負荷較高（${gate.loadReasons.join('、')}）`
+            : gate.sysReasons.length
+              ? `Garmin 顯示 ${gate.sysReasons.join('、')}`
+              : '下肢主觀略感緊繃';
           return {
-            tag: c.tag, pill: '黃燈減量', color: 'var(--warning)',
-            title: '輕鬆跑減量：25–35 分鐘（4–5 km）或改快走',
-            sub: `${reasonNote}，今天縮短距離、壓低心率當排酸跑就好，不求配速。`,
-            chips: ['減量 25–35 分', '心率 130–145', '配速 6:20–6:50'],
+            tag: c.tag, pill: '微調減量', color: 'var(--warning)',
+            title: '輕鬆跑減量：30–40 分鐘（5–6 km）排酸巡航',
+            sub: `${reasonNote}，今天壓低心率慢跑排酸即可，維持有氧頻率同時幫下肢留力。`,
+            chips: ['減量 30–40 分', '心率 132–146', '配速 6:15–6:45'],
             details: [
-              `🟡 黃燈提醒：${gate.summary}。`,
+              `🟡 調整原因：${gate.summary}。`,
               `跑完收操 10 分鐘，幫明天「${nextLowerLabel}」保留腿力。`
             ]
           };
@@ -808,21 +819,36 @@
             ]
           };
         }
-        if (gate.level === 'yellow' || feel === 1) {
-          const reasonNote = gate.yellowReasons.length
-            ? `Garmin 顯示 ${gate.yellowReasons.join('、')}`
-            : '雙腿略感緊繃';
+        if (gate.level === 'yellow') {
           return {
             tag: `Day 3 · ${label}`,
             pill: '黃燈・減量 3 組保底',
             color: 'var(--warning)',
-            title: `執行 ${label}（減量保底 3 組・不強求升重）`,
-            sub: `${reasonNote}，熱身多加 2 組、主項維持原重量做 3 組並保留 2 下餘力即可，安全維持刺激。`,
-            chips: ['4 動作 × 3 組保底', '保留 2 下餘力', '今日不硬衝升重'],
+            title: `執行 ${label}（減量保底 3 組・維持肌力不退步）`,
+            sub: `全身指標偏累（${gate.sysReasons.join('、')}），維持原重量做 3 組、保留 2 下餘力，就能保住力量又不累積過度疲勞。`,
+            chips: ['4 動作 × 3 組保底', '維持原重量', '今日不硬衝升重'],
             exercises: getDynamicWorkouts(state.lower),
             details: [
-              `🟡 黃燈降載原因：${gate.summary}。`,
+              `🟡 全身黃燈降載：${gate.summary}。`,
               '若第一組暖身後覺得下背或膝蓋緊繃，隨時改休兵順延一天。'
+            ]
+          };
+        }
+        if (gate.level === 'load_only' || feel === 1) {
+          const reasonNote = gate.level === 'load_only'
+            ? `睡眠與電量正常，僅前期訓練負荷偏高（${gate.loadReasons.join('、')}）`
+            : '雙腿略感緊繃';
+          return {
+            tag: `Day 3 · ${label}`,
+            pill: '熱身加長・照表穩推',
+            color: 'var(--warning)',
+            title: `執行 ${label}（熱身加長・照表推進）`,
+            sub: `${reasonNote}，先多做 2 組空槓／輕重量暖身；主項照原重量開練，若做到第 3 組覺得腿力明顯掉速再收工保底即可。`,
+            chips: ['4 動作 × 3–4 組', '熱身多加 2 組', '無護腰・鎖緊核心'],
+            exercises: getDynamicWorkouts(state.lower),
+            details: [
+              `🟠 負荷提醒：${gate.summary}（全身睡眠與電量正常，不需停練）。`,
+              isL2 ? '若 4 組皆達目標次數上限，系統仍會自動升重並同步回手錶。' : '槓鈴深蹲專注穩定節奏與完整行程，達標即自動升重。'
             ]
           };
         }
@@ -842,14 +868,14 @@
       }
 
       if (c.key === 'quality_run') {
-        if (gate.level === 'yellow' || feel >= 1) {
-          const reasonNote = gate.yellowReasons.length
-            ? `Garmin 顯示 ${gate.yellowReasons.join('、')}`
+        if (gate.level === 'yellow' || gate.level === 'load_only' || feel >= 1) {
+          const reasonNote = gate.allReasons.length
+            ? `Garmin 顯示 ${gate.allReasons.join('、')}`
             : '雙腿仍有緊繃或痠痛';
           return {
-            tag: c.tag, pill: '黃燈・順延 1 天', color: 'var(--warning)',
+            tag: c.tag, pill: '順延 1 天', color: 'var(--warning)',
             title: '依彈性原則：認真跑順延 1 天，今天先輕鬆恢復',
-            sub: `${reasonNote}，把高強度節奏／間歇留到身體滿血時再跑，進步更快也更不易受傷。`,
+            sub: `${reasonNote}，把高強度節奏／間歇留到腿力與恢復到位時再跑，品質更好也不易受傷。`,
             chips: ['順延 1 天', '改輕鬆走或休息', '或先做上半身 1'],
             details: [
               `🟡 順延原因：${gate.summary}。`,
@@ -869,31 +895,34 @@
         };
       }
 
-      // Upper 1 / Upper 2
+      // Upper 1 / Upper 2: load_only (post-run/hike low TR) does NOT block full Upper Body training!
       const titleName = c.key === 'upper1' ? '上半身 1' : '上半身 2';
       if (gate.level === 'yellow') {
         return {
           tag: c.tag, pill: '黃燈・減量 3 組保底', color: 'var(--warning)',
-          title: `執行 ${titleName}（減量保底 3 組・不硬衝升重）`,
-          sub: `Garmin 顯示恢復偏低（${gate.yellowReasons.join('、')}），今天維持原重量做 3 組、保留 2 下餘力即可，避免累積神經疲勞。`,
+          title: `執行 ${titleName}（減量保底 3 組・維持肌力不退步）`,
+          sub: `全身恢復指標偏低（${gate.sysReasons.join('、')}），維持原重量做 3 組、保留 2 下餘力即可，既保住肌力又不拖累恢復。`,
           chips: ['4 動作 × 3 組保底', '保留 2 下餘力', '蛋白質 140 g'],
           exercises: getDynamicWorkouts(c.key),
           details: [
-            `🟡 黃燈降載原因：${gate.summary}。`,
+            `🟡 全身黃燈降載：${gate.summary}。`,
             '若覺得精神極差或關節不適，也可直接當休息日順延一天。'
           ]
         };
       }
+      const loadNote = gate.level === 'load_only'
+        ? '睡眠與電量正常（Garmin 準備度偏低屬前期下肢／有氧負荷所致），上肢推拉完全不受影響，照常開練！'
+        : feel >= 1
+          ? '全身生理指標正常且上肢訓練不影響下肢恢復，可照表穩定推進次數與重量。'
+          : '恢復狀態良好，4 組全數做滿目標次數上限後系統會自動升重並同步 Garmin 課表。';
       return {
         tag: c.tag, pill: '綠燈・照常開練', color: 'var(--success)',
         title: `執行 ${titleName}（4 組雙進階）`,
-        sub: feel >= 1
-          ? '生理指標正常且上肢訓練不影響下肢恢復，可照表穩定推進次數與重量。'
-          : '恢復狀態良好，4 組全數做滿目標次數上限後系統會自動升重並同步 Garmin 課表。',
+        sub: loadNote,
         chips: ['約 70 分鐘', '4 動作 × 4 組', '做滿自動升重'],
         exercises: getDynamicWorkouts(c.key),
         details: [
-          `🟢 Garmin 生理指標正常：${gate.summary}。`,
+          `🟢 全身恢復正常：${gate.summary}。`,
           c.key === 'upper1' ? '系統自動追蹤 Garmin 實做紀錄：當單一動作 4 組都達目標重量且做滿次數上限，將自動加碼重量並同步回 Garmin 課表。' : '負重引體向上無拉力帶，組間可多休 30 秒；4 組皆做滿目標次數上限將自動升重。'
         ]
       };
@@ -1010,21 +1039,19 @@
       const recSub = t.recoveryTimeMin && t.recoveryTimeMin > 0
         ? `恢復剩 ${Math.ceil(t.recoveryTimeMin / 60)} 小時`
         : '已滿血恢復';
-      const sleepColor = (t.sleepScore != null && t.sleepScore < 55) || (t.sleepMin != null && t.sleepMin > 0 && t.sleepMin < 270)
+      const sleepColor = (t.sleepScore != null && t.sleepScore < 50) || (t.sleepMin != null && t.sleepMin > 0 && t.sleepMin < 225)
         ? 'var(--error)'
-        : (t.sleepScore != null && t.sleepScore < 70) || (t.sleepMin != null && t.sleepMin > 0 && t.sleepMin < 330)
+        : (t.sleepScore != null && t.sleepScore < 68) || (t.sleepMin != null && t.sleepMin > 0 && t.sleepMin < 260)
           ? 'var(--warning)'
           : 'var(--chart-1)';
-      const bbColor = (t.bbHigh != null && t.bbHigh < 45)
+      const bbColor = (t.bbHigh != null && t.bbHigh < 40)
         ? 'var(--error)'
-        : (t.bbHigh != null && t.bbHigh < 65)
+        : (t.bbHigh != null && t.bbHigh < 62)
           ? 'var(--warning)'
           : 'var(--success)';
       const trColor = (t.trScore != null && t.trScore < 30)
-        ? 'var(--error)'
-        : (t.trScore != null && t.trScore < 55)
-          ? 'var(--warning)'
-          : 'var(--success)';
+        ? 'var(--warning)'
+        : 'var(--success)';
       $('#rings-grid').innerHTML =
         ringSVG(t.sleepScore, sleepColor, '睡眠品質', t.sleepScore ?? '—', t.sleepMin ? `${Math.floor(t.sleepMin/60)}h ${t.sleepMin%60}m` : '—') +
         ringSVG(t.bbHigh, bbColor, '體力電量', `${t.bbHigh ?? '—'}`, `HRV ${t.hrv ?? '—'} · ${hrvLabel}`) +
