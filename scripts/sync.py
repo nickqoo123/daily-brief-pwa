@@ -797,6 +797,18 @@ def main():
             print(f"[warn] Market sync failed (kept cached market): {type(exc).__name__}: {exc}")
 
     payload["generatedAt"] = now_tw.strftime("%Y-%m-%d %H:%M (UTC+8)")
+    today_obj = payload.get("today") or {}
+    market_obj = payload.get("market") or {}
+    tw_obj = market_obj.get("twse") or {}
+    inst_obj = tw_obj.get("institutional") or {}
+
+    meta["dataDates"] = {
+        "garminToday": today_obj.get("date"),
+        "sleepSynced": bool(today_obj.get("sleepSynced")),
+        "marketUpdatedAt": market_obj.get("updatedAt"),
+        "twiiDate": tw_obj.get("date"),
+        "institutionalDate": inst_obj.get("date"),
+    }
 
     ENC_FILE.parent.mkdir(parents=True, exist_ok=True)
     enc_blob = encrypt_payload(payload, passcode)
