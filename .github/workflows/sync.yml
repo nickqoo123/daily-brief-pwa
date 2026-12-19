@@ -4,7 +4,7 @@ on:
   schedule:
     # Off-peak minutes to avoid GitHub Actions :00/:30 UTC congestion
     # Taiwan time (UTC+8): 08:17, 15:17 (after 15:00 TWSE BFI82U), 22:23
-    - cron: "17 0 * * *"
+    - cron: "53 22 * * *"
     - cron: "17 7 * * *"
     - cron: "23 14 * * *"
   workflow_dispatch:
