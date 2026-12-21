@@ -136,6 +136,36 @@ def _normalize_garmin_kg(raw_val) -> float | None:
     return None
 
 
+def _classify_activity_category(type_key: str) -> str:
+    k = (type_key or "").lower()
+    if "running" in k:
+        return "跑步"
+    if "strength" in k or "training" in k:
+        return "重訓"
+    if "hiking" in k:
+        return "健行"
+    if "walking" in k:
+        return "步行"
+    return type_key or "運動"
+
+
+def build_recent_activities(latest_acts: list[dict], limit: int = 6) -> list[dict]:
+    items = []
+    for a in (latest_acts or [])[:limit]:
+        dist_m = a.get("distance") or 0
+        dur_s = a.get("duration") or 0
+        type_key = (a.get("activityType") or {}).get("typeKey") or ""
+        category = _classify_activity_category(type_key)
+        items.append({
+            "date": (a.get("startTimeLocal") or "")[:10] or "-",
+            "name": a.get("activityName") or category,
+            "category": category,
+            "durationMin": int(round(dur_s / 60)) if dur_s else None,
+            "distanceKm": round(dist_m / 1000, 2) if dist_m else None,
+        })
+    return items
+
+
 def parse_garmin_weights(resp) -> list[tuple[str, float]]:
     if not isinstance(resp, dict):
         return []
@@ -322,6 +352,8 @@ def sync_garmin(
                 key=lambda x: x[0],
                 reverse=True,
             )
+        if latest_acts:
+            payload["recentActivities"] = build_recent_activities(latest_acts, limit=6)
 
         try:
             strength_events = sync_strength_progression(api, payload, latest_acts)
