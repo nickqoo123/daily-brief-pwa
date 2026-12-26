@@ -1,12 +1,12 @@
 {
-  "updatedAt": "2026-12-26 03:57 (UTC+8)",
+  "updatedAt": "2026-12-26 10:57 (UTC+8)",
   "date": "2026-12-26",
   "garminOk": true,
   "marketOk": true,
   "dataDates": {
     "garminToday": "2026-12-26",
-    "sleepSynced": false,
-    "marketUpdatedAt": "2026-12-26 03:57 (UTC+8)",
+    "sleepSynced": true,
+    "marketUpdatedAt": "2026-12-26 10:57 (UTC+8)",
     "twiiDate": "2026-12-24",
     "institutionalDate": "2026-12-24"
   }
