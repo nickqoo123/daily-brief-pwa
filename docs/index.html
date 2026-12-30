@@ -503,14 +503,21 @@
     };
 
     const DEFAULT_FILLS = {
-      SPCX: { b150: true },
+      SPCX: { b139: true },
       NVDA: { b143: true },
     };
 
     function loadFills() {
       try {
         const saved = JSON.parse(localStorage.getItem('stepped_grid_fills_v1') || 'null');
-        if (saved && saved.SPCX && saved.NVDA) return saved;
+        if (saved && saved.SPCX && saved.NVDA) {
+          if (saved.SPCX.b150 && !saved.SPCX.b139) {
+            saved.SPCX.b139 = true;
+            delete saved.SPCX.b150;
+          }
+          if (saved.SPCX.b139 === undefined) saved.SPCX.b139 = true;
+          return saved;
+        }
       } catch (_) {}
       return JSON.parse(JSON.stringify(DEFAULT_FILLS));
     }
